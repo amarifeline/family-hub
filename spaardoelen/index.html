@@ -98,7 +98,7 @@
 </head>
 <body data-home="../" data-terug="5">
   <div class="balk">
-    <a class="knop" id="terug" href="../">Terug</a>
+    <a class="knop" id="terug" href="../#geld">Terug</a>
     <div class="titel">
       <h1 id="titel">Spaardoelen</h1>
       <div class="label" id="sub"></div>
@@ -244,7 +244,7 @@
     $('overzicht').hidden = !!d;
     $('detail').hidden = !d;
     $('bewerk').hidden = !d;
-    $('terug').href = d ? '#' : '../';
+    $('terug').href = d ? '#' : '../#geld';
     if (d) return tekenDetail(d);
     $('titel').textContent = 'Spaardoelen';
     const totaal = doelen.reduce((s, x) => s + som(x), 0);

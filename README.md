@@ -6,7 +6,8 @@ Het keukenscherm van het gezin: een startscherm met tegels, en per app een eigen
 index.html          startscherm (klok, datum, tegels)
 fruit/              Mila's fruitmenu
 agenda/             gezinsagenda (Google Agenda)
-spaardoelen/        spaardoelen met spaarvarken (collectie spaardoelen)
+spaardoelen/        spaardoelen met spaarvarken (collectie spaardoelen), in de map Geld
+cadeaubonnen/       cadeaubonnen met waarde en vervaldatum (collectie cadeaubonnen), in de map Geld
 pakjes/             bestellingen die we nog verwachten, uit Gmail (met QR-code om te volgen)
 instellingen/       verbinding en sleutel nakijken, opslag testen
 shared/
@@ -69,6 +70,16 @@ Goed om te weten:
 - Eigen verkopen (Vinted), retours en Collect&Go van Delhaize worden overgeslagen.
 - Gmail wordt hoogstens om het kwartier gelezen; **Vernieuwen** kijkt meteen opnieuw.
 - Iedereen met de sleutel ziet dus ook welke bestellingen er onderweg zijn.
+
+## Cadeaubonnen: mail als een bon bijna vervalt
+
+De €-tegel is een map **Geld** met Spaardoelen en Cadeaubonnen. Een bon die binnen 30 dagen vervalt, geeft een bolletje op de €-tegel; vanaf 14 dagen staat er ook een balkje op het startscherm. Daarnaast komt er een mail 30 dagen, 7 dagen en 1 dag op voorhand.
+
+Eenmalig instellen:
+
+1. Klik in Apps Script naast **Bestanden** op **+ → Script**, noem het `Cadeaubonnen` en plak de inhoud van `claude/apps-script-Cadeaubonnen.gs` uit het Claude-project. Opslaan.
+2. Kies bovenaan de functie **zetBonMeldingenAan** en klik op **Uitvoeren**. Geef toestemming als Google erom vraagt.
+3. Klaar. Een nieuwe implementatie is niet nodig. Wil je eerst zien hoe een mail eruitziet? Voer **testBonMail** uit.
 
 ## Goed om te weten
 

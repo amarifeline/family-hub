@@ -79,6 +79,13 @@
   .af .getal { font-family: var(--sans); font-weight: 300; font-size: clamp(54px, 6vw, 88px); line-height: .9; font-variant-numeric: tabular-nums; }
   .af .eenheid { font-family: var(--sans); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--zacht); margin-top: 6px; }
 
+  .bonmelding { display: flex; align-items: center; gap: 16px; background: var(--wit); border: 1px solid var(--lijn); box-shadow: inset 6px 0 0 #A5604F; border-radius: var(--radius); padding: 14px 22px; color: inherit; text-decoration: none; font-family: var(--sans); font-size: clamp(15px, 1.3vw, 18px); }
+  .bonmelding:active { background: var(--room); }
+  .bonmelding svg { flex: none; width: 34px; height: 34px; stroke: #A5604F; fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .bonmelding b { font-weight: 500; }
+  .bonmelding .meer { margin-left: auto; color: var(--zacht); font-size: 14px; white-space: nowrap; }
+  .bonmelding[hidden] { display: none; }
+
   footer { display: flex; justify-content: space-between; align-items: center; }
   footer a { color: inherit; text-decoration: none; padding: 12px 0; }
 
@@ -107,6 +114,7 @@
 
   <div class="groepkop" id="groepkop" hidden><a class="knop" href="#">Terug</a><h2 id="groepnaam"></h2></div>
   <section class="aftellen" id="aftellen" aria-label="Aftellen"></section>
+  <a class="bonmelding" id="bonmelding" href="cadeaubonnen/" hidden></a>
   <main id="tegels"></main>
 
   <footer>
@@ -129,7 +137,10 @@
     ] },
     { titel: 'Kleding', href: 'kleding/', icoon: 'hanger' },
     { titel: 'Gezinsagenda', href: 'agenda/', icoon: 'agenda' },
-    { titel: 'Spaardoelen', href: 'spaardoelen/', icoon: 'euro' },
+    { titel: 'Geld', id: 'geld', icoon: 'euro', teller: 'bonnen', groep: [
+      { titel: 'Spaardoelen', href: 'spaardoelen/', icoon: 'varken', label: true },
+      { titel: 'Cadeaubonnen', href: 'cadeaubonnen/', icoon: 'bon', label: true, teller: 'bonnen' },
+    ] },
     { titel: 'Pakjes', href: 'pakjes/', icoon: 'enveloppe', teller: 'pakjes' },
   ];
 
@@ -142,6 +153,8 @@
     bestek: '<path d="M7 3v7a2 2 0 0 0 2 2v9M11 3v7a2 2 0 0 1-2 2M9 3v6"/><path d="M17 21V3c-2 1.2-3 3.6-3 7v3h3"/>',
     euro: '<path d="M17.5 6.2a7 7 0 1 0 0 11.6"/><path d="M4.5 10.2h8.5M4.5 13.8h8.5"/>',
     enveloppe: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.6 6.6 8.4 6.6 8.4-6.6"/>',
+    varken: '<path d="M4.5 11.5c0-3.3 3.4-5.5 7.5-5.5 1.3 0 2.5.2 3.6.6L18 4.5v3.3c1 .8 1.7 1.8 2 3h1.5v3.4h-1.6c-.5 1.2-1.4 2.2-2.4 2.9V20h-3v-1.9c-.8.2-1.6.3-2.5.3s-1.7-.1-2.5-.3V20h-3v-2.9C5.4 15.9 4.5 13.8 4.5 11.5Z"/><path d="M10 6.3h4M4.5 11c-1.2 0-2-.7-2-1.7"/><circle cx="16" cy="10.5" r=".4"/>',
+    bon: '<rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10.5h19M9 6v13"/><path d="M9 10.5c-1.2-2.4-4-3-4-1 0 1.2 2.4 1 4 1Zm0 0c1.2-2.4 4-3 4-1 0 1.2-2.4 1-4 1Z"/>',
     agenda: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   };
 
@@ -219,6 +232,35 @@
   }
   telPakjes();
   setInterval(telPakjes, 15 * 60000);
+
+  // Cadeaubonnen: bolletje op de €-tegel voor bonnen die binnen 30 dagen vervallen (of al vervallen zijn),
+  // en een balkje op het startscherm vanaf 14 dagen op voorhand.
+  let bonnen = [];
+  const dagenTot = (s) => { const n = new Date(); return Math.round((new Date(s + 'T12:00:00') - new Date(n.getFullYear(), n.getMonth(), n.getDate(), 12)) / 864e5); };
+  function toonBonnen() {
+    const actief = bonnen.filter((b) => !b.opgebruikt && b.geldigTot).map((b) => Object.assign({ n: dagenTot(b.geldigTot) }, b)).sort((a, b) => a.n - b.n);
+    tellers.bonnen = actief.filter((b) => b.n <= 30).length;
+    toonTellers();
+    const el = document.getElementById('bonmelding');
+    const dringend = actief.filter((b) => b.n <= 14);
+    el.hidden = !dringend.length || !!location.hash.slice(1);
+    if (!dringend.length) return;
+    const b = dringend[0];
+    const bedrag = new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: (Number(b.rest ?? b.waarde) % 100) ? 2 : 0 }).format(Number(b.rest ?? b.waarde) / 100);
+    const wanneer = b.n < 0 ? 'is vervallen' : b.n === 0 ? 'vervalt vandaag' : b.n === 1 ? 'vervalt morgen' : 'vervalt over ' + b.n + ' dagen';
+    el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONEN.bon + '</svg><span><b></b> <span></span></span><span class="meer"></span>';
+    el.querySelector('b').textContent = 'Cadeaubon ' + b.winkel + ' (' + bedrag + ')';
+    el.querySelector('span span').textContent = wanneer;
+    el.querySelector('.meer').textContent = dringend.length > 1 ? '+ ' + (dringend.length - 1) + ' andere' : 'Bekijken';
+  }
+  try {
+    hubDb.db.collection('cadeaubonnen').onSnapshot((snap) => {
+      bonnen = snap.docs.map((d) => d.data() || {});
+      toonBonnen();
+    }, () => { /* tabblad bestaat nog niet: geen bolletje */ });
+  } catch (e) { /* geen opslag */ }
+  window.addEventListener('hashchange', toonBonnen);
+  setInterval(toonBonnen, 10 * 60000);
   // Na 3 minuten niets aanraken terug naar het hoofdscherm.
   let rust;
   function wacht() { clearTimeout(rust); if (location.hash) rust = setTimeout(() => { location.hash = ''; }, 3 * 60000); }

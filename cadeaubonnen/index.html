@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Cadeaubonnen</title>
+<link rel="stylesheet" href="../shared/huisstijl.css">
+<style>
+  body { padding: var(--gutter); display: flex; flex-direction: column; min-height: 100vh; gap: 22px; }
+  input { -webkit-user-select: text; user-select: text; }
+  [hidden] { display: none !important; }
+  .balk { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .titel { flex: 1; min-width: 200px; }
+  .titel h1 { font-family: var(--script); font-weight: normal; font-size: clamp(48px, 6vw, 76px); margin: 0; line-height: 1; }
+  .titel .label { margin-top: 18px; }
+  .melding { font-family: var(--sans); font-size: 13px; text-align: center; min-height: 18px; color: var(--zacht); }
+
+  /* Lijst: elke bon een rij */
+  .groep h2 { margin: 0 0 12px 4px; font-family: var(--serif); font-weight: normal; font-size: clamp(26px, 2.4vw, 34px); display: flex; align-items: center; gap: 12px; }
+  .groep h2 .aantal { font-family: var(--sans); font-size: 14px; font-weight: 500; min-width: 30px; height: 30px; padding: 0 9px; border-radius: 999px; background: var(--navy); color: var(--wit); display: inline-grid; place-items: center; }
+  .lijst { list-style: none; margin: 0; padding: 0; background: var(--wit); border: 1px solid var(--lijn); border-radius: var(--radius); overflow: hidden; }
+  .bon { display: flex; align-items: center; gap: clamp(14px, 1.6vw, 24px); padding: clamp(12px, 1.2vw, 18px) clamp(16px, 1.8vw, 28px); border-bottom: 1px solid var(--lijn); cursor: pointer; width: 100%; background: none; border-left: 0; border-right: 0; border-top: 0; text-align: left; color: inherit; font: inherit; }
+  .lijst li:last-child .bon { border-bottom: 0; }
+  .bon:active { background: var(--room); }
+  .bon .ikoon { flex: none; width: 52px; height: 52px; border-radius: 14px; background: var(--room); display: grid; place-items: center; }
+  .bon .ikoon svg { width: 30px; height: 30px; stroke: var(--navy); fill: none; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+  .bon[data-st="dringend"], .bon[data-st="vervallen"] { box-shadow: inset 6px 0 0 #A5604F; }
+  .bon[data-st="binnenkort"] { box-shadow: inset 6px 0 0 var(--navy); }
+  .bon[data-st="dringend"] .ikoon, .bon[data-st="binnenkort"] .ikoon { background: var(--navy); }
+  .bon[data-st="dringend"] .ikoon svg, .bon[data-st="binnenkort"] .ikoon svg { stroke: var(--wit); }
+  .bon[data-st="vervallen"] { opacity: .6; }
+  .bon.op { opacity: .5; }
+  .info { flex: 1; min-width: 0; }
+  .wat { font-family: var(--serif); font-size: clamp(20px, 1.6vw, 24px); line-height: 1.15; overflow-wrap: anywhere; }
+  .stand { font-family: var(--sans); font-size: 14px; color: var(--zacht); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
+  .chip { font-family: var(--sans); font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--navy); background: var(--room); border-radius: 999px; padding: 5px 12px; }
+  .bon[data-st="binnenkort"] .chip { background: var(--navy); color: var(--wit); }
+  .bon[data-st="dringend"] .chip, .bon[data-st="vervallen"] .chip { background: #A5604F; color: var(--wit); }
+  .bedrag { flex: none; font-family: var(--sans); font-weight: 300; font-size: clamp(24px, 2.2vw, 32px); font-variant-numeric: tabular-nums; text-align: right; }
+  .bedrag small { display: block; font-size: 13px; color: var(--zacht); font-weight: 400; }
+  .nieuwe { align-self: flex-start; }
+  .leeg { font-family: var(--serif); font-size: clamp(22px, 2vw, 28px); color: var(--zacht); text-align: center; margin-top: 6vh; }
+  .leeg small { display: block; font-family: var(--sans); font-size: 14px; margin-top: 14px; }
+  .opknop { align-self: center; }
+  .noot { font-family: var(--serif); font-size: 16px; color: var(--zacht); text-align: center; margin: 0; }
+
+  /* Vensters */
+  dialog { border: 0; border-radius: var(--radius); padding: 28px; background: var(--wit); color: var(--navy); width: min(560px, 94vw); max-height: 94vh; }
+  dialog::backdrop { background: rgba(44, 62, 82, .35); }
+  dialog h2 { font-family: var(--serif); font-weight: normal; font-size: 30px; margin: 0 0 18px; }
+  .veld { margin-bottom: 18px; }
+  .veld .label { display: block; margin-bottom: 8px; }
+  .veld input { font-family: var(--sans); font-size: 17px; color: var(--navy); width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid var(--beige); border-radius: 12px; background: var(--wit); }
+  .veldknop { font-family: var(--sans); font-size: 17px; color: var(--navy); width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid var(--beige); border-radius: 12px; background: var(--wit); text-align: left; cursor: pointer; }
+  .snel { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .snel button { font-family: var(--sans); font-size: 14px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--beige); background: var(--wit); color: var(--navy); cursor: pointer; }
+  .snel button[aria-pressed="true"] { background: var(--navy); color: var(--wit); border-color: var(--navy); }
+  .hint { font-family: var(--sans); font-size: 13px; color: var(--zacht); margin-top: 8px; }
+  .acties { display: flex; justify-content: space-between; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+  .acties div { display: flex; gap: 10px; flex-wrap: wrap; }
+  .knop.rood { color: #A5604F; border-color: #E7C9BF; }
+  .knop.rood.zeker { background: #A5604F; color: var(--wit); border-color: #A5604F; }
+
+  /* Eén bon bekijken */
+  #zien { text-align: center; }
+  .groot { font-family: var(--sans); font-weight: 300; font-size: clamp(52px, 6vw, 72px); line-height: 1; font-variant-numeric: tabular-nums; margin: 8px 0 4px; }
+  .rijen { text-align: left; margin: 22px 0 0; display: grid; gap: 10px; }
+  .rij { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--lijn); padding-bottom: 10px; font-family: var(--sans); font-size: 16px; }
+  .rij .label { flex: none; }
+  .rij span:last-child { text-align: right; overflow-wrap: anywhere; }
+  .codewaarde { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; user-select: all; -webkit-user-select: all; }
+  #zien .acties { justify-content: center; }
+
+  /* Rekenklavier */
+  #klavier { width: min(440px, 94vw); }
+  .scherm { font-family: var(--sans); font-weight: 300; font-size: 54px; text-align: right; padding: 8px 14px; border-bottom: 2px solid var(--beige); margin-bottom: 14px; font-variant-numeric: tabular-nums; min-height: 80px; }
+  .toetsen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .toetsen button { font-family: var(--sans); font-size: 28px; color: var(--navy); background: var(--room); border: 0; border-radius: 14px; min-height: 70px; cursor: pointer; }
+  .toetsen button:active { background: var(--beige); }
+
+  @media (max-width: 640px) { .bon .ikoon { display: none; } }
+</style>
+</head>
+<body data-home="../" data-terug="5">
+  <div class="balk">
+    <a class="knop" href="../#geld">Terug</a>
+    <div class="titel">
+      <h1>Cadeaubonnen</h1>
+      <div class="label" id="sub"></div>
+    </div>
+    <button class="knop vol" id="nieuw">+ Cadeaubon</button>
+  </div>
+
+  <main id="groepen" style="display:flex;flex-direction:column;gap:30px"></main>
+  <div class="leeg" id="leeg" hidden>Geen cadeaubonnen.<small>Tik op "+ Cadeaubon" als je er een krijgt.</small></div>
+  <button class="knop opknop" id="toonOp" hidden></button>
+  <section class="groep" id="opgebruikt" hidden><h2>Opgebruikt</h2><ul class="lijst" id="opLijst"></ul></section>
+  <p class="noot">Een bon die binnen 30 dagen vervalt, krijgt een bolletje op de €-tegel. Je krijgt ook een mail 30 dagen, 7 dagen en 1 dag op voorhand.</p>
+  <div class="melding" id="melding"></div>
+
+  <!-- Eén bon bekijken -->
+  <dialog id="zien">
+    <h2 id="zWinkel"></h2>
+    <div class="label" id="zStand"></div>
+    <div class="groot" id="zBedrag"></div>
+    <div class="label" id="zVan"></div>
+    <div class="rijen" id="zRijen"></div>
+    <div class="acties">
+      <div id="zActief">
+        <button class="knop" id="zRest">Deel gebruikt</button>
+        <button class="knop rood" id="zOp">Opgebruikt</button>
+      </div>
+      <div id="zOud" hidden>
+        <button class="knop" id="zTerug">Terugzetten</button>
+        <button class="knop rood" id="zWeg">Verwijderen</button>
+      </div>
+    </div>
+    <div class="acties" style="margin-top:12px">
+      <button class="knop" id="zAanpassen">Aanpassen</button>
+      <button class="knop vol" id="zSluit">Sluiten</button>
+    </div>
+  </dialog>
+
+  <!-- Bon toevoegen of aanpassen -->
+  <dialog id="dlg">
+    <form id="form">
+      <h2 id="fKop">Nieuwe cadeaubon</h2>
+      <div class="veld"><label class="label" for="fWinkel">Winkel of naam</label><input id="fWinkel" maxlength="40" autocomplete="off" placeholder="bv. Zara, Bol, Kinepolis" required></div>
+      <div class="veld"><span class="label">Waarde</span><button type="button" class="veldknop" id="fWaarde"></button></div>
+      <div class="veld"><label class="label" for="fTot">Geldig tot en met</label>
+        <input id="fTot" type="date">
+        <div class="snel" id="fSnel"></div>
+        <div class="hint">In België is een cadeaubon minstens 1 jaar geldig.</div>
+      </div>
+      <div class="veld"><label class="label" for="fVan">Gekregen van (mag leeg)</label><input id="fVan" maxlength="40" autocomplete="off"></div>
+      <div class="veld"><label class="label" for="fCode">Code of nummer (mag leeg)</label><input id="fCode" maxlength="60" autocomplete="off"></div>
+      <div class="acties">
+        <div><button type="button" class="knop rood" id="fWeg">Verwijderen</button></div>
+        <div><button type="button" class="knop" id="fAnnuleer">Annuleren</button><button type="submit" class="knop vol">Opslaan</button></div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Bedrag intikken -->
+  <dialog id="klavier">
+    <h2 id="kTitel">Waarde</h2>
+    <div class="scherm" id="kScherm">€ 0</div>
+    <div class="toetsen" id="kToetsen"></div>
+    <div class="acties"><div></div><div><button type="button" class="knop" id="kAnnuleer">Annuleren</button><button type="button" class="knop vol" id="kOk">Opslaan</button></div></div>
+  </dialog>
+
+<script src="../shared/config.js"></script>
+<script src="../shared/hub-db.js"></script>
+<script src="../shared/kiosk.js"></script>
+<script>
+  // Eén document per bon: cadeaubonnen/<id> = { winkel, waarde (cent), rest (cent), geldigTot ('JJJJ-MM-DD' of ''),
+  //   van, code, gekregen ('JJJJ-MM-DD'), opgebruikt ('JJJJ-MM-DD', enkel als hij op of weg is) }
+  // De dagelijkse mail komt uit Apps Script (Cadeaubonnen.gs), die dezelfde collectie leest.
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, '0');
+  const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const vandaag = () => iso(new Date());
+  const dag = (s) => new Date(s + 'T12:00:00');
+  const lang = (s) => dag(s).toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+  const dagenTot = (s) => Math.round((dag(s) - dag(vandaag())) / 864e5);
+  const nieuwId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function euro(c) {
+    const heel = c % 100 === 0;
+    return new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR', minimumFractionDigits: heel ? 0 : 2, maximumFractionDigits: heel ? 0 : 2 }).format(c / 100);
+  }
+  const KAART = '<rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10.5h19M9 6v13"/><path d="M9 10.5c-1.2-2.4-4-3-4-1 0 1.2 2.4 1 4 1Zm0 0c1.2-2.4 4-3 4-1 0 1.2-2.4 1-4 1Z"/>';
+
+  function stand(b) {
+    if (b.opgebruikt) return { st: 'op', chip: '', tekst: (b.vervallen ? 'vervallen' : 'opgebruikt') + ' · ' + lang(b.opgebruikt) };
+    if (!b.geldigTot) return { st: 'ok', chip: '', tekst: 'geen vervaldatum' };
+    const n = dagenTot(b.geldigTot);
+    if (n < 0) return { st: 'vervallen', chip: 'Vervallen', tekst: 'was geldig tot ' + lang(b.geldigTot) };
+    const nog = n === 0 ? 'laatste dag!' : n === 1 ? 'nog 1 dag' : 'nog ' + n + ' dagen';
+    if (n <= 7) return { st: 'dringend', chip: n === 0 ? 'Vandaag laatste dag' : 'Vervalt bijna', tekst: 'geldig tot ' + lang(b.geldigTot) + ' · ' + nog };
+    if (n <= 30) return { st: 'binnenkort', chip: 'Vervalt binnenkort', tekst: 'geldig tot ' + lang(b.geldigTot) + ' · ' + nog };
+    return { st: 'ok', chip: '', tekst: 'geldig tot ' + lang(b.geldigTot) + ' · ' + nog };
+  }
+
+  let db = null, geladen = false, bonnen = [], toonOp = false, openId = null;
+
+  /* ---------- lijst ---------- */
+  function rij(b) {
+    const s = stand(b);
+    const li = document.createElement('li');
+    const knop = document.createElement('button');
+    knop.type = 'button'; knop.className = 'bon' + (b.opgebruikt ? ' op' : ''); knop.dataset.st = s.st;
+    knop.innerHTML = '<span class="ikoon"><svg viewBox="0 0 24 24" aria-hidden="true">' + KAART + '</svg></span><span class="info"><span class="wat"></span><span class="stand"></span></span><span class="bedrag"></span>';
+    knop.querySelector('.wat').textContent = b.winkel;
+    const st = knop.querySelector('.stand');
+    if (s.chip) { const c = document.createElement('span'); c.className = 'chip'; c.textContent = s.chip; st.appendChild(c); }
+    st.appendChild(document.createTextNode(s.tekst + (b.van ? ' · van ' + b.van : '')));
+    const bd = knop.querySelector('.bedrag');
+    bd.textContent = euro(b.rest);
+    if (b.rest !== b.waarde) { const sm = document.createElement('small'); sm.textContent = 'van ' + euro(b.waarde); bd.appendChild(sm); }
+    knop.onclick = () => zien(b.id);
+    li.appendChild(knop);
+    return li;
+  }
+
+  function teken() {
+    const actief = bonnen.filter((b) => !b.opgebruikt)
+      .sort((a, b) => (a.geldigTot || '9999') < (b.geldigTot || '9999') ? -1 : (a.geldigTot || '9999') > (b.geldigTot || '9999') ? 1 : 0);
+    const op = bonnen.filter((b) => b.opgebruikt).sort((a, b) => (b.opgebruikt > a.opgebruikt ? 1 : -1));
+    const g = $('groepen');
+    g.innerHTML = '';
+    if (actief.length) {
+      const sec = document.createElement('section'); sec.className = 'groep';
+      sec.innerHTML = '<h2>Te gebruiken <span class="aantal"></span></h2><ul class="lijst"></ul>';
+      sec.querySelector('.aantal').textContent = actief.length;
+      actief.forEach((b) => sec.querySelector('ul').appendChild(rij(b)));
+      g.appendChild(sec);
+    }
+    $('leeg').hidden = !geladen || actief.length > 0;
+    const totaal = actief.filter((b) => !b.geldigTot || dagenTot(b.geldigTot) >= 0).reduce((s, b) => s + b.rest, 0);
+    $('sub').textContent = geladen ? (actief.length ? 'Samen nog ' + euro(totaal) + ' te besteden' : '') : 'Laden…';
+    $('toonOp').hidden = !op.length;
+    $('toonOp').textContent = toonOp ? 'Verberg opgebruikte' : 'Opgebruikt (' + op.length + ')';
+    $('opgebruikt').hidden = !toonOp || !op.length;
+    $('opLijst').innerHTML = '';
+    op.forEach((b) => $('opLijst').appendChild(rij(b)));
+    if ($('zien').open) vulZien();
+  }
+  $('toonOp').onclick = () => { toonOp = !toonOp; teken(); };
+
+  /* ---------- opslaan ---------- */
+  async function bewaar(b) {
+    try {
+      const { id, ...data } = b;
+      await db.doc('cadeaubonnen/' + id).set(data);
+      $('melding').textContent = '';
+    } catch (e) { $('melding').textContent = 'Opslaan lukte niet. Probeer het zo nog eens.'; }
+  }
+
+  /* ---------- één bon bekijken ---------- */
+  const huidige = () => bonnen.find((b) => b.id === openId);
+  function zien(id) { openId = id; vulZien(); $('zien').showModal(); }
+  function vulZien() {
+    const b = huidige(); if (!b) { $('zien').close(); return; }
+    const s = stand(b);
+    $('zWinkel').textContent = b.winkel;
+    $('zStand').textContent = s.chip || (b.opgebruikt ? (b.vervallen ? 'Vervallen' : 'Opgebruikt') : '');
+    $('zBedrag').textContent = euro(b.rest);
+    $('zVan').textContent = b.rest !== b.waarde ? 'nog over van ' + euro(b.waarde) : '';
+    const r = $('zRijen'); r.innerHTML = '';
+    const voeg = (label, waarde, code) => {
+      const d = document.createElement('div'); d.className = 'rij';
+      d.innerHTML = '<span class="label"></span><span></span>';
+      d.firstChild.textContent = label; d.lastChild.textContent = waarde;
+      if (code) d.lastChild.className = 'codewaarde';
+      r.appendChild(d);
+    };
+    voeg('Geldig tot', b.geldigTot ? lang(b.geldigTot) + (b.opgebruikt ? '' : ' (' + (dagenTot(b.geldigTot) < 0 ? 'vervallen' : dagenTot(b.geldigTot) === 0 ? 'vandaag' : 'nog ' + dagenTot(b.geldigTot) + ' d') + ')') : 'Geen vervaldatum');
+    if (b.van) voeg('Gekregen van', b.van);
+    if (b.gekregen) voeg('Ingevoerd op', lang(b.gekregen));
+    if (b.code) voeg('Code', b.code, true);
+    $('zActief').hidden = !!b.opgebruikt;
+    $('zOud').hidden = !b.opgebruikt;
+    $('zRest').hidden = s.st === 'vervallen';
+    $('zOp').textContent = s.st === 'vervallen' ? 'Weghalen' : 'Opgebruikt';
+    zetTerug($('zOp')); zetTerug($('zWeg'));
+  }
+  // Twee keer tikken om zeker te zijn.
+  function zeker(knop, doe) {
+    if (knop.classList.contains('zeker')) { clearTimeout(knop._t); zetTerug(knop); doe(); return; }
+    knop.dataset.tekst = knop.textContent; knop.classList.add('zeker'); knop.textContent = 'Zeker? Tik nog eens';
+    knop._t = setTimeout(() => zetTerug(knop), 3000);
+  }
+  function zetTerug(knop) { if (knop.classList.contains('zeker')) { knop.classList.remove('zeker'); knop.textContent = knop.dataset.tekst; } }
+
+  $('zRest').onclick = () => {
+    const b = huidige(); if (!b) return;
+    klavier({ titel: 'Hoeveel staat er nog op?', start: b.rest, klaar: (c) => {
+      if (c <= 0) { b.opgebruikt = vandaag(); delete b.vervallen; }
+      else b.rest = Math.min(c, b.waarde);
+      if (c <= 0) b.rest = 0;
+      bewaar(b); teken();
+    } });
+  };
+  $('zOp').onclick = () => zeker($('zOp'), () => {
+    const b = huidige(); if (!b) return;
+    if (b.geldigTot && dagenTot(b.geldigTot) < 0) b.vervallen = true; else delete b.vervallen;
+    b.opgebruikt = vandaag();
+    bewaar(b); $('zien').close(); teken();
+  });
+  $('zTerug').onclick = () => {
+    const b = huidige(); if (!b) return;
+    delete b.opgebruikt; delete b.vervallen;
+    if (!b.rest) b.rest = b.waarde;
+    bewaar(b); teken();
+  };
+  $('zWeg').onclick = () => zeker($('zWeg'), () => wis(huidige()));
+  $('zAanpassen').onclick = () => { const b = huidige(); $('zien').close(); bewerk(b); };
+  $('zSluit').onclick = () => $('zien').close();
+
+  async function wis(b) {
+    if (!b) return;
+    $('zien').close(); $('dlg').close();
+    bonnen = bonnen.filter((x) => x !== b); teken();
+    try { await db.doc('cadeaubonnen/' + b.id).delete(); } catch (e) { $('melding').textContent = 'Verwijderen lukte niet.'; }
+  }
+
+  /* ---------- toevoegen of aanpassen ---------- */
+  let open = null, fWaarde = null;
+  const SNEL = [['3 mnd', 3], ['6 mnd', 6], ['1 jaar', 12], ['2 jaar', 24], ['Geen datum', 0]];
+  function plusMaanden(n) { const d = new Date(); d.setHours(12); d.setMonth(d.getMonth() + n); return iso(d); }
+  function tekenSnel() {
+    const v = $('fTot').value;
+    $('fSnel').innerHTML = '';
+    SNEL.forEach(([t, n]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+      b.setAttribute('aria-pressed', n ? v === plusMaanden(n) : !v);
+      b.onclick = () => { $('fTot').value = n ? plusMaanden(n) : ''; tekenSnel(); };
+      $('fSnel').appendChild(b);
+    });
+    $('fWaarde').textContent = fWaarde ? euro(fWaarde) : 'Tik om de waarde in te tikken';
+  }
+  $('fTot').addEventListener('input', tekenSnel);
+  function bewerk(b) {
+    if (!db) return;
+    open = b || null;
+    $('fKop').textContent = b ? 'Cadeaubon aanpassen' : 'Nieuwe cadeaubon';
+    $('fWinkel').value = b ? b.winkel : '';
+    $('fVan').value = b ? (b.van || '') : '';
+    $('fCode').value = b ? (b.code || '') : '';
+    $('fTot').value = b ? (b.geldigTot || '') : plusMaanden(12);
+    fWaarde = b ? b.waarde : null;
+    $('fWeg').hidden = !b; zetTerug($('fWeg'));
+    tekenSnel();
+    $('dlg').showModal();
+  }
+  $('nieuw').onclick = () => bewerk(null);
+  $('fWaarde').onclick = () => klavier({ titel: 'Waarde', start: fWaarde, klaar: (c) => { fWaarde = c > 0 ? c : null; tekenSnel(); } });
+  $('fAnnuleer').onclick = () => $('dlg').close();
+  $('fWeg').onclick = () => zeker($('fWeg'), () => wis(open));
+  $('form').onsubmit = (e) => {
+    e.preventDefault();
+    const winkel = $('fWinkel').value.trim();
+    if (!winkel) return;
+    if (!fWaarde) { $('fWaarde').textContent = 'Vul eerst de waarde in'; $('fWaarde').focus(); return; }
+    const b = open || { id: nieuwId(), gekregen: vandaag() };
+    const oudeWaarde = open ? open.waarde : null;
+    Object.assign(b, { winkel, waarde: fWaarde, geldigTot: $('fTot').value || '', van: $('fVan').value.trim(), code: $('fCode').value.trim() });
+    // Nieuwe bon of waarde aangepast: wat er nog op staat volgt mee, tenzij er al een deel gebruikt is.
+    if (!open || b.rest == null || b.rest === oudeWaarde || b.rest > fWaarde) b.rest = fWaarde;
+    if (!open) bonnen.push(b);
+    $('dlg').close();
+    bewaar(b);
+    teken();
+  };
+
+  /* ---------- rekenklavier ---------- */
+  let kWaarde = '', kKlaar = null;
+  function kToon() {
+    const [e, c] = kWaarde.split(',');
+    $('kScherm').textContent = '€ ' + (e ? Number(e).toLocaleString('nl-BE') : '0') + (c !== undefined ? ',' + c : '');
+  }
+  function kCent() { if (!kWaarde) return 0; const [e, c = ''] = kWaarde.split(','); return Number(e || 0) * 100 + Number((c + '00').slice(0, 2)); }
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'].forEach((t) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+    if (t === '⌫') b.setAttribute('aria-label', 'Wissen');
+    b.onclick = () => {
+      if (t === '⌫') kWaarde = kWaarde.slice(0, -1);
+      else if (t === ',') { if (!kWaarde.includes(',')) kWaarde = (kWaarde || '0') + ','; }
+      else {
+        const [e, c] = kWaarde.split(',');
+        if (c !== undefined ? c.length < 2 : (e || '').length < 5) kWaarde = (kWaarde === '0' ? '' : kWaarde) + t;
+      }
+      kToon();
+    };
+    $('kToetsen').appendChild(b);
+  });
+  function klavier(o) {
+    kWaarde = o.start ? String(o.start / 100).replace('.', ',') : '';
+    $('kTitel').textContent = o.titel;
+    kKlaar = o.klaar;
+    kToon();
+    $('klavier').showModal();
+  }
+  $('kAnnuleer').onclick = () => $('klavier').close();
+  $('kOk').onclick = () => { const c = kCent(); $('klavier').close(); kKlaar(c); };
+
+  /* ---------- laden ---------- */
+  teken();
+  let stop = null, pogingen = 0;
+  function luister() {
+    if (stop) stop();
+    stop = db.collection('cadeaubonnen').onSnapshot((snap) => {
+      bonnen = snap.docs.map((s) => Object.assign({ id: s.id }, JSON.parse(JSON.stringify(s.data() || {}))));
+      bonnen.forEach((b) => { b.waarde = Number(b.waarde) || 0; b.rest = b.rest == null ? b.waarde : Number(b.rest) || 0; });
+      if (snap.empty && snap.metadata.fromCache) return; // wacht op de echte gegevens
+      geladen = true; $('melding').textContent = '';
+      if (!$('dlg').open && !$('klavier').open) teken();
+    }, (e) => {
+      console.error('cadeaubonnen:', e);
+      if (++pogingen <= 5) setTimeout(luister, 3000);
+      else { geladen = true; teken(); $('melding').textContent = 'De cadeaubonnen konden niet geladen worden.'; }
+    });
+  }
+  claude.use('db').then((d) => {
+    if (!d) { $('melding').textContent = 'De opslag is niet bereikbaar.'; return; }
+    db = d;
+    luister();
+  });
+  // Na middernacht kloppen de dagen weer.
+  setInterval(() => { if (!$('dlg').open && !$('klavier').open) teken(); }, 10 * 60000);
+</script>
+</body>
+</html>
