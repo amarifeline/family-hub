@@ -73,12 +73,12 @@ Goed om te weten:
 
 ## Cadeaubonnen: mail als een bon bijna vervalt
 
-De €-tegel is een map **Geld** met Spaardoelen en Cadeaubonnen. Een bon die binnen 30 dagen vervalt, geeft een bolletje op de €-tegel; vanaf 14 dagen staat er ook een balkje op het startscherm. Daarnaast komt er een mail 30 dagen, 7 dagen en 1 dag op voorhand.
+De €-tegel is een map **Geld** met Spaardoelen en Cadeaubonnen. Een bon die binnen 30 dagen vervalt, geeft een bolletje op de €-tegel; vanaf 14 dagen staat er ook een balkje op het startscherm. Daarnaast kijkt Apps Script op de 1ste van elke maand na welke bonnen vóór de volgende controle onder de 30 dagen zouden zakken, en stuurt daarvoor één mail (per bon maar één keer).
 
 Eenmalig instellen:
 
 1. Klik in Apps Script naast **Bestanden** op **+ → Script**, noem het `Cadeaubonnen` en plak de inhoud van `claude/apps-script-Cadeaubonnen.gs` uit het Claude-project. Opslaan.
-2. Kies bovenaan de functie **zetBonMeldingenAan** en klik op **Uitvoeren**. Geef toestemming als Google erom vraagt.
+2. Kies bovenaan de functie **zetBonMeldingenAan** en klik op **Uitvoeren** (zet de maandelijkse controle aan). Geef toestemming als Google erom vraagt.
 3. Klaar. Een nieuwe implementatie is niet nodig. Wil je eerst zien hoe een mail eruitziet? Voer **testBonMail** uit.
 
 ## Goed om te weten
