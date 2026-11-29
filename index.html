@@ -249,7 +249,7 @@
     const bedrag = new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR', maximumFractionDigits: (Number(b.rest ?? b.waarde) % 100) ? 2 : 0 }).format(Number(b.rest ?? b.waarde) / 100);
     const wanneer = b.n < 0 ? 'is vervallen' : b.n === 0 ? 'vervalt vandaag' : b.n === 1 ? 'vervalt morgen' : 'vervalt over ' + b.n + ' dagen';
     el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONEN.bon + '</svg><span><b></b> <span></span></span><span class="meer"></span>';
-    el.querySelector('b').textContent = 'Cadeaubon ' + b.winkel + ' (' + bedrag + ')';
+    el.querySelector('b').textContent = 'Cadeaubon ' + b.winkel + (Number(b.waarde) ? ' (' + bedrag + ')' : b.wat ? ' (' + b.wat + ')' : '');
     el.querySelector('span span').textContent = wanneer;
     el.querySelector('.meer').textContent = dringend.length > 1 ? '+ ' + (dringend.length - 1) + ' andere' : 'Bekijken';
   }

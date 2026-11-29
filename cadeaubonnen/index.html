@@ -126,7 +126,8 @@
     <form id="form">
       <h2 id="fKop">Nieuwe cadeaubon</h2>
       <div class="veld"><label class="label" for="fWinkel">Winkel of naam</label><input id="fWinkel" maxlength="40" autocomplete="off" placeholder="bv. Zara, Bol, Kinepolis" required></div>
-      <div class="veld"><span class="label">Waarde</span><button type="button" class="veldknop" id="fWaarde"></button></div>
+      <div class="veld"><label class="label" for="fWat">Wat is het? (mag leeg)</label><input id="fWat" maxlength="80" autocomplete="off" placeholder="bv. ontbijt voor 2 personen"></div>
+      <div class="veld"><span class="label">Waarde (mag leeg bij een belevenis)</span><button type="button" class="veldknop" id="fWaarde"></button></div>
       <div class="veld"><label class="label" for="fTot">Geldig tot en met</label>
         <input id="fTot" type="date">
         <div class="snel" id="fSnel"></div>
@@ -153,7 +154,7 @@
 <script src="../shared/hub-db.js"></script>
 <script src="../shared/kiosk.js"></script>
 <script>
-  // Eén document per bon: cadeaubonnen/<id> = { winkel, waarde (cent), rest (cent), geldigTot ('JJJJ-MM-DD' of ''),
+  // Eén document per bon: cadeaubonnen/<id> = { winkel, waarde (cent, 0 = belevenis zonder bedrag), rest (cent), wat (omschrijving), geldigTot ('JJJJ-MM-DD' of ''),
   //   van, code, gekregen ('JJJJ-MM-DD'), opgebruikt ('JJJJ-MM-DD', enkel als hij op of weg is) }
   // De dagelijkse mail komt uit Apps Script (Cadeaubonnen.gs), die dezelfde collectie leest.
   const $ = (id) => document.getElementById(id);
@@ -193,10 +194,10 @@
     knop.querySelector('.wat').textContent = b.winkel;
     const st = knop.querySelector('.stand');
     if (s.chip) { const c = document.createElement('span'); c.className = 'chip'; c.textContent = s.chip; st.appendChild(c); }
-    st.appendChild(document.createTextNode(s.tekst + (b.van ? ' · van ' + b.van : '')));
+    st.appendChild(document.createTextNode((b.wat ? b.wat + ' · ' : '') + s.tekst + (b.van ? ' · van ' + b.van : '')));
     const bd = knop.querySelector('.bedrag');
-    bd.textContent = euro(b.rest);
-    if (b.rest !== b.waarde) { const sm = document.createElement('small'); sm.textContent = 'van ' + euro(b.waarde); bd.appendChild(sm); }
+    bd.textContent = b.waarde ? euro(b.rest) : 'Belevenis';
+    if (b.waarde && b.rest !== b.waarde) { const sm = document.createElement('small'); sm.textContent = 'van ' + euro(b.waarde); bd.appendChild(sm); }
     knop.onclick = () => zien(b.id);
     li.appendChild(knop);
     return li;
@@ -217,7 +218,11 @@
     }
     $('leeg').hidden = !geladen || actief.length > 0;
     const totaal = actief.filter((b) => !b.geldigTot || dagenTot(b.geldigTot) >= 0).reduce((s, b) => s + b.rest, 0);
-    $('sub').textContent = geladen ? (actief.length ? 'Samen nog ' + euro(totaal) + ' te besteden' : '') : 'Laden…';
+    const bel = actief.filter((b) => !b.waarde && (!b.geldigTot || dagenTot(b.geldigTot) >= 0)).length;
+    const delen = [];
+    if (totaal) delen.push('Samen nog ' + euro(totaal) + ' te besteden');
+    if (bel) delen.push(bel + (bel === 1 ? ' belevenis' : ' belevenissen'));
+    $('sub').textContent = geladen ? delen.join(' · ') : 'Laden…';
     $('toonOp').hidden = !op.length;
     $('toonOp').textContent = toonOp ? 'Verberg opgebruikte' : 'Opgebruikt (' + op.length + ')';
     $('opgebruikt').hidden = !toonOp || !op.length;
@@ -244,8 +249,9 @@
     const s = stand(b);
     $('zWinkel').textContent = b.winkel;
     $('zStand').textContent = s.chip || (b.opgebruikt ? (b.vervallen ? 'Vervallen' : 'Opgebruikt') : '');
-    $('zBedrag').textContent = euro(b.rest);
-    $('zVan').textContent = b.rest !== b.waarde ? 'nog over van ' + euro(b.waarde) : '';
+    $('zBedrag').textContent = b.waarde ? euro(b.rest) : 'Belevenis';
+    $('zBedrag').style.fontSize = b.waarde ? '' : '40px';
+    $('zVan').textContent = b.waarde && b.rest !== b.waarde ? 'nog over van ' + euro(b.waarde) : '';
     const r = $('zRijen'); r.innerHTML = '';
     const voeg = (label, waarde, code) => {
       const d = document.createElement('div'); d.className = 'rij';
@@ -254,13 +260,14 @@
       if (code) d.lastChild.className = 'codewaarde';
       r.appendChild(d);
     };
+    if (b.wat) voeg('Wat', b.wat);
     voeg('Geldig tot', b.geldigTot ? lang(b.geldigTot) + (b.opgebruikt ? '' : ' (' + (dagenTot(b.geldigTot) < 0 ? 'vervallen' : dagenTot(b.geldigTot) === 0 ? 'vandaag' : 'nog ' + dagenTot(b.geldigTot) + ' d') + ')') : 'Geen vervaldatum');
     if (b.van) voeg('Gekregen van', b.van);
     if (b.gekregen) voeg('Ingevoerd op', lang(b.gekregen));
     if (b.code) voeg('Code', b.code, true);
     $('zActief').hidden = !!b.opgebruikt;
     $('zOud').hidden = !b.opgebruikt;
-    $('zRest').hidden = s.st === 'vervallen';
+    $('zRest').hidden = s.st === 'vervallen' || !b.waarde;
     $('zOp').textContent = s.st === 'vervallen' ? 'Weghalen' : 'Opgebruikt';
     zetTerug($('zOp')); zetTerug($('zWeg'));
   }
@@ -290,7 +297,7 @@
   $('zTerug').onclick = () => {
     const b = huidige(); if (!b) return;
     delete b.opgebruikt; delete b.vervallen;
-    if (!b.rest) b.rest = b.waarde;
+    if (!b.rest) b.rest = b.waarde || 0;
     bewaar(b); teken();
   };
   $('zWeg').onclick = () => zeker($('zWeg'), () => wis(huidige()));
@@ -317,7 +324,7 @@
       b.onclick = () => { $('fTot').value = n ? plusMaanden(n) : ''; tekenSnel(); };
       $('fSnel').appendChild(b);
     });
-    $('fWaarde').textContent = fWaarde ? euro(fWaarde) : 'Tik om de waarde in te tikken';
+    $('fWaarde').textContent = fWaarde ? euro(fWaarde) : 'Geen bedrag (tik om in te tikken)';
   }
   $('fTot').addEventListener('input', tekenSnel);
   function bewerk(b) {
@@ -327,6 +334,7 @@
     $('fWinkel').value = b ? b.winkel : '';
     $('fVan').value = b ? (b.van || '') : '';
     $('fCode').value = b ? (b.code || '') : '';
+    $('fWat').value = b ? (b.wat || '') : '';
     $('fTot').value = b ? (b.geldigTot || '') : plusMaanden(12);
     fWaarde = b ? b.waarde : null;
     $('fWeg').hidden = !b; zetTerug($('fWeg'));
@@ -341,12 +349,12 @@
     e.preventDefault();
     const winkel = $('fWinkel').value.trim();
     if (!winkel) return;
-    if (!fWaarde) { $('fWaarde').textContent = 'Vul eerst de waarde in'; $('fWaarde').focus(); return; }
+    if (!fWaarde && !$('fWat').value.trim()) { $('fWaarde').textContent = 'Vul een waarde in, of zeg hierboven wat het is'; return; }
     const b = open || { id: nieuwId(), gekregen: vandaag() };
     const oudeWaarde = open ? open.waarde : null;
-    Object.assign(b, { winkel, waarde: fWaarde, geldigTot: $('fTot').value || '', van: $('fVan').value.trim(), code: $('fCode').value.trim() });
+    Object.assign(b, { winkel, wat: $('fWat').value.trim(), waarde: fWaarde || 0, geldigTot: $('fTot').value || '', van: $('fVan').value.trim(), code: $('fCode').value.trim() });
     // Nieuwe bon of waarde aangepast: wat er nog op staat volgt mee, tenzij er al een deel gebruikt is.
-    if (!open || b.rest == null || b.rest === oudeWaarde || b.rest > fWaarde) b.rest = fWaarde;
+    if (!open || b.rest == null || b.rest === oudeWaarde || b.rest > b.waarde) b.rest = b.waarde;
     if (!open) bonnen.push(b);
     $('dlg').close();
     bewaar(b);
