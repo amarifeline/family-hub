@@ -54,7 +54,8 @@
   dialog { border: 0; border-radius: var(--radius); padding: 28px; background: var(--wit); color: var(--navy); width: min(480px, 94vw); text-align: center; }
   dialog::backdrop { background: rgba(44, 62, 82, .35); }
   dialog h2 { font-family: var(--serif); font-weight: normal; font-size: 28px; margin: 0 0 6px; }
-  .qr { width: min(300px, 70vw); margin: 18px auto 10px; }
+  .knop.groot { display: block; width: 100%; margin: 20px 0 6px; padding: 18px 20px; font-size: 20px; }
+  .qr { width: min(170px, 50vw); margin: 14px auto 6px; }
   .qr svg { width: 100%; height: auto; display: block; }
   .qrtekst { font-family: var(--sans); font-size: 14px; color: var(--zacht); margin: 0 0 20px; }
   dialog .acties { justify-content: center; }
@@ -85,13 +86,13 @@
       <div class="codewaarde" id="dCodeWaarde"></div>
       <button class="knop" id="dKopieer">Kopiëren</button>
     </div>
+    <button class="knop vol groot" id="dOpen" hidden>Volg het pakje hier</button>
     <div id="dLinkDeel">
       <div class="qr" id="dQr"></div>
-      <p class="qrtekst">Scan met je gsm om het pakje te volgen.</p>
+      <p class="qrtekst">Of scan met je gsm om het onderweg te volgen.</p>
     </div>
     <div class="acties">
-      <button class="knop" id="dOpen" hidden>Open op dit scherm</button>
-      <button class="knop vol" id="dSluit">Sluiten</button>
+      <button class="knop" id="dSluit">Sluiten</button>
     </div>
   </dialog>
 
@@ -215,6 +216,7 @@
     $('dKopieer').textContent = 'Kopiëren';
     $('dLinkDeel').hidden = !p.link;
     $('dOpen').hidden = !p.link;
+    $('dOpen').textContent = p.volgen ? 'Volg het pakje hier' : 'Bekijk de bestelling hier';
     $('dQr').innerHTML = '';
     if (p.link) {
       try {
