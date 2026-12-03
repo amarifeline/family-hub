@@ -9,10 +9,12 @@ agenda/             gezinsagenda (Google Agenda)
 spaardoelen/        spaardoelen met spaarvarken (collectie spaardoelen), in de map Geld
 cadeaubonnen/       cadeaubonnen met waarde en vervaldatum (collectie cadeaubonnen), in de map Geld
 pakjes/             bestellingen die we nog verwachten, uit Gmail (met QR-code om te volgen)
+taken/              taken per persoon (eenmalig of herhalend, met deadline), sterren en beloningen voor de kinderen
 instellingen/       verbinding en sleutel nakijken, opslag testen
 shared/
   config.js         adres van de opslag (Apps Script)
   hub-db.js         de opslag, zelfde aanroepen als in Claude-artefacts
+  taken.js          rekenregels voor taken (wanneer, te laat), ook gebruikt door het startscherm
   kiosk.js          keukengedrag: geen menu bij lang drukken, na 3 min terug naar start
   huisstijl.css     kleuren en lettertypes
   qrcode.js         QR-codes maken (qrcode-generator van Kazuhiko Arase, MIT-licentie)
@@ -100,3 +102,12 @@ Artefacts uit Claude gebruiken `await claude.use("db")`. De hub biedt precies di
 ```
 
 en voeg `data-home="../"` toe aan `<body>`. Daarna één regel in de lijst `APPS` in `index.html` voor de tegel.
+
+## Taken en sterren
+
+De tegel met het afvinklijstje toont per persoon wat er te doen is: **Te laat** (rood), **Vandaag**, **Binnenkort** (7 dagen), **Later of zonder datum** en **Gedaan**. Een rood bolletje op de tegel telt de taken die te laat zijn.
+
+- Eenmalige taak: deadline mag leeg. Na de deadline staat ze rood tot ze afgevinkt is.
+- Herhalende taak (elke dag, elke week op gekozen dagen, om de 2 weken, elke maand): kies of een gemiste beurt **gewoon overgeslagen** wordt of **als te laat blijft staan** (tot 14 dagen).
+- Mila en Finn krijgen per afgevinkte taak 1 tot 3 sterren. Met de sterrenpot naast hun naam wissel je sterren in voor een beloning (twee keer tikken). Sterren worden nooit afgetrokken.
+- Collecties: `taken`, `beloningen`, `inwissel`. Op zondag zet de geplande taak "Weekoverzicht agenda's" de taken van de komende week op de weekkaarten (en in Aarons mail).
