@@ -88,6 +88,48 @@
     return out;
   }
 
+  /**
+   * Alle beurten van één taak tussen vandaag (`nu`) en `tot`, plus wat te laat is.
+   * Elk item: { taak, sleutel, datum ('' = geen deadline), status, elkeDag? }
+   * status: 'telaat' | 'vandaag' | 'binnenkort' (na vandaag, binnen het bereik) | 'later' (eenmalig, na het bereik)
+   *         | 'zonder' (eenmalig zonder deadline) | 'gedaan'
+   * Een dagelijkse taak geeft enkel de beurt van vandaag, met elkeDag: true.
+   */
+  function lijst(t, nu, tot) {
+    nu = nu || vandaag();
+    if (t.weg) return [];
+    const gedaan = t.gedaan || {};
+    if (!herhaalt(t)) {
+      const d = t.tegen || '';
+      if (gedaan.x) return gedaan.x.op >= plus(nu, -1) ? [{ taak: t, sleutel: 'x', datum: d, status: 'gedaan', op: gedaan.x.op }] : [];
+      const status = !d ? 'zonder' : d < nu ? 'telaat' : d === nu ? 'vandaag' : d <= tot ? 'binnenkort' : 'later';
+      return [{ taak: t, sleutel: 'x', datum: d, status }];
+    }
+    const out = [];
+    if (t.vast) {
+      beurten(t, plus(nu, -TERUGKIJKEN), plus(nu, -1)).forEach((s) => {
+        if (!gedaan[s]) out.push({ taak: t, sleutel: s, datum: s, status: 'telaat' });
+      });
+    }
+    const elkeDag = t.herhaal === 'dag';
+    beurten(t, nu, elkeDag ? nu : tot).forEach((s) => {
+      const klaar = gedaan[s];
+      out.push({ taak: t, sleutel: s, datum: s, status: klaar ? 'gedaan' : s === nu ? 'vandaag' : 'binnenkort', op: klaar && klaar.op, elkeDag });
+    });
+    return out;
+  }
+
+  // Eerstvolgende beurt van een herhalende taak vanaf `nu` (binnen een jaar), of ''.
+  function volgende(t, nu) {
+    nu = nu || vandaag();
+    if (!herhaalt(t)) return '';
+    for (let s = nu, i = 0; i < 400; i++, s = plus(s, 1)) if (valtOp(t, s) && !(t.gedaan || {})[s]) return s;
+    return '';
+  }
+
+  // Zondag van deze week.
+  function eindeWeek(nu) { nu = nu || vandaag(); return plus(nu, 7 - weekdag(nu)); }
+
   function telLaat(taken, nu) {
     let n = 0;
     taken.forEach((t) => items(t, nu).forEach((i) => { if (i.status === 'telaat') n++; }));
@@ -104,5 +146,5 @@
     return n;
   }
 
-  window.hubTaken = { vandaag, plus, weekdag, valtOp, beurten, items, telLaat, verdiend, herhaalt };
+  window.hubTaken = { vandaag, plus, weekdag, valtOp, beurten, items, lijst, volgende, eindeWeek, telLaat, verdiend, herhaalt };
 })();

@@ -13,13 +13,17 @@
   .titel { flex: 1; min-width: 200px; }
   .titel h1 { font-family: var(--script); font-weight: normal; font-size: clamp(48px, 6vw, 76px); margin: 0; line-height: 1; }
   .titel .label { margin-top: 18px; }
-  .melding { font-family: var(--sans); font-size: 13px; text-align: center; min-height: 18px; color: var(--zacht); }
+  .melding { font-family: var(--sans); font-size: 15px; text-align: center; color: var(--navy); }
+  .melding:empty { display: none; }
+  .melding:not(:empty) { background: var(--wit); border: 1px solid var(--lijn); border-radius: 999px; padding: 10px 20px; align-self: center; }
   .rood { --rood: #A5604F; }
 
   .wissel { display: flex; border: 1px solid var(--beige); border-radius: 999px; padding: 3px; background: var(--wit); flex-wrap: wrap; }
   .wissel button { border: 0; background: transparent; color: var(--navy); font-family: var(--sans); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; border-radius: 999px; min-height: 42px; padding: 0 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
   .wissel button i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
   .wissel button[aria-pressed="true"] { background: var(--navy); color: var(--wit); }
+  .vink:disabled { opacity: .3; cursor: default; }
+  .sectie h3 { position: sticky; top: 0; }
 
   /* Kolommen per persoon */
   .kolommen { flex: 1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 20px); align-items: start; }
@@ -116,13 +120,14 @@
       <h1>Taken</h1>
       <div class="label" id="sub">Laden…</div>
     </div>
+    <div class="wissel" id="weergave" aria-label="Wanneer"></div>
     <div class="wissel" id="filter" aria-label="Wie"></div>
     <button class="knop vol" id="nieuw">+ Taak</button>
   </div>
 
+  <div class="melding" id="melding" role="status"></div>
   <main class="kolommen" id="kolommen"></main>
   <p class="noot">Tik op het rondje om af te vinken (nog eens tikken zet het terug). Tik op een taak om ze aan te passen. Kinderen verdienen sterren; tik op hun sterrenpot om een beloning in te wisselen.</p>
-  <div class="melding" id="melding"></div>
 
   <!-- Taak toevoegen of aanpassen -->
   <dialog id="dlg">
@@ -240,32 +245,54 @@
     return T.verdiend(taken, wie) - inwissel.filter((i) => i.wie === wie).reduce((s, i) => s + (Number(i.prijs) || 0), 0);
   }
 
+  /* ---------- weergave: vandaag, deze week, alles ---------- */
+  const WEERGAVEN = [['vandaag', 'Vandaag'], ['week', 'Deze week'], ['alles', 'Alles']];
+  let weergave = 'vandaag';
+  try { weergave = localStorage.getItem('hub.taken.weergave') || 'vandaag'; } catch (e) {}
+  function tekenWeergave() {
+    $('weergave').innerHTML = '';
+    WEERGAVEN.forEach(([k, naam]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = naam;
+      b.setAttribute('aria-pressed', weergave === k);
+      b.onclick = () => { weergave = k; try { localStorage.setItem('hub.taken.weergave', k); } catch (e) {} tekenWeergave(); teken(); };
+      $('weergave').appendChild(b);
+    });
+  }
+
   /* ---------- lijst ---------- */
-  const SECTIES = [['telaat', 'Te laat'], ['vandaag', 'Vandaag'], ['binnenkort', 'Binnenkort'], ['later', 'Later of zonder datum'], ['gedaan', 'Gedaan']];
-  function wanneerTekst(i) {
+  const herhaalTekst = (t) => '↻ ' + HERHAALTEKST[t.herhaal] + (t.dagen && t.dagen.length && (t.herhaal === 'week' || t.herhaal === '2week') ? ' (' + t.dagen.slice().sort().map((d) => DAGKORT[d - 1].toLowerCase()).join(', ') + ')' : '');
+  function dagNaam(d, nu) {
+    const l = lang(d);
+    return d === nu ? 'Vandaag · ' + l : d === T.plus(nu, 1) ? 'Morgen · ' + l : l.charAt(0).toUpperCase() + l.slice(1);
+  }
+  // ctx: 'dag' = de datum staat al in de kop van de groep; 'alles' = overzicht per taak.
+  function wanneerTekst(i, ctx) {
     const t = i.taak, nu = T.vandaag();
     const delen = [];
     if (i.status === 'telaat') {
       const n = Math.round((new Date(nu) - new Date(i.datum)) / 864e5);
-      delen.push('<b>' + (T.herhaalt(t) ? 'was voor ' : 'deadline ') + lang(i.datum) + ' (' + (n === 1 ? 'gisteren' : n + ' dagen geleden') + ')</b>');
+      delen.push('<b>' + (T.herhaalt(t) ? 'was voor ' : 'deadline was ') + lang(i.datum) + ' (' + (n === 1 ? 'gisteren' : n + ' dagen geleden') + ')</b>');
     } else if (i.status === 'gedaan') {
       delen.push('gedaan' + (i.op && i.op !== nu ? ' op ' + lang(i.op) : ''));
-    } else if (i.datum) {
-      const morgen = T.plus(nu, 1);
-      delen.push((T.herhaalt(t) ? '' : 'tegen ') + (i.datum === nu ? 'vandaag' : i.datum === morgen ? 'morgen' : lang(i.datum)));
-    } else delen.push('geen deadline');
-    if (T.herhaalt(t)) delen.push('↻ ' + HERHAALTEKST[t.herhaal] + (t.dagen && t.dagen.length && t.herhaal !== 'dag' && t.herhaal !== 'maand' ? ' (' + t.dagen.slice().sort().map((d) => DAGKORT[d - 1].toLowerCase()).join(', ') + ')' : ''));
+    } else if (ctx === 'alles' && T.herhaalt(t)) {
+      if (i.datum) delen.push('volgende: <b>' + (i.datum === nu ? 'vandaag' : i.datum === T.plus(nu, 1) ? 'morgen' : lang(i.datum)) + '</b>');
+    } else if (!T.herhaalt(t)) {
+      if (!i.datum) delen.push('geen deadline');
+      else if (ctx === 'dag') delen.push('deadline');
+      else delen.push('deadline <b>' + (i.datum === nu ? 'vandaag' : i.datum === T.plus(nu, 1) ? 'morgen' : lang(i.datum)) + '</b>');
+    }
+    if (T.herhaalt(t)) delen.push(herhaalTekst(t));
     return (i.status === 'telaat' ? '<span class="chip">Te laat</span>' : '') + delen.join(' · ');
   }
 
-  function rij(i, kind) {
+  function rij(i, kind, ctx) {
     const t = i.taak;
     const el = document.createElement('div');
     el.className = 'taak' + (i.status === 'gedaan' ? ' af' : '') + (i.status === 'telaat' ? ' telaat' : '');
     const v = document.createElement('button');
     v.type = 'button'; v.className = 'vink'; v.innerHTML = VINK;
     v.setAttribute('aria-label', i.status === 'gedaan' ? 'Terugzetten: ' + t.titel : 'Afvinken: ' + t.titel);
-    v.onclick = () => vink(i, v);
+    if (i.sleutel) v.onclick = () => vink(i, v); else v.disabled = true;
     el.appendChild(v);
     if (kind) {
       const p = document.createElement('span'); p.className = 'prent'; p.innerHTML = prent(t.icoon);
@@ -275,10 +302,62 @@
     const tx = document.createElement('button'); tx.type = 'button'; tx.className = 'tekst';
     tx.innerHTML = '<span class="wat"></span><span class="wanneer"></span>';
     tx.querySelector('.wat').textContent = t.titel;
-    tx.querySelector('.wanneer').innerHTML = (kind ? '<span class="sterren">' + '★'.repeat(Number(t.punten) || 1) + '</span>' : '') + wanneerTekst(i);
+    tx.querySelector('.wanneer').innerHTML = (kind ? '<span class="sterren">' + '★'.repeat(Number(t.punten) || 1) + '</span>' : '') + wanneerTekst(i, ctx);
     tx.onclick = () => bewerk(t);
     el.appendChild(tx);
     return el;
+  }
+
+  const opDatum = (a, b) => (a.datum || '9999') < (b.datum || '9999') ? -1 : (a.datum || '9999') > (b.datum || '9999') ? 1 : a.taak.titel.localeCompare(b.taak.titel);
+
+  // Groepen voor één persoon: [{ kop, laat?, ctx, items }]
+  function groepen(eigen, nu) {
+    const G = [];
+    const voeg = (kop, items, ctx, laat) => { if (items.length) G.push({ kop, items: items.sort(opDatum), ctx, laat }); };
+    if (weergave === 'vandaag') {
+      const l = []; eigen.forEach((t) => l.push.apply(l, T.lijst(t, nu, nu)));
+      voeg('Te laat', l.filter((i) => i.status === 'telaat'), '', true);
+      voeg(dagNaam(nu, nu), l.filter((i) => i.status === 'vandaag'), 'dag');
+      voeg('Gedaan', l.filter((i) => i.status === 'gedaan' && (i.datum === nu || i.op === nu)), 'dag');
+      return G;
+    }
+    if (weergave === 'week') {
+      const eind = T.eindeWeek(nu);
+      const l = []; eigen.forEach((t) => l.push.apply(l, T.lijst(t, nu, eind)));
+      voeg('Te laat', l.filter((i) => i.status === 'telaat'), '', true);
+      voeg('Elke dag', l.filter((i) => i.elkeDag), 'dag');
+      const gebruikt = new Set();
+      for (let d = nu; d <= eind; d = T.plus(d, 1)) {
+        const its = l.filter((i) => !i.elkeDag && i.status !== 'telaat' && i.datum === d && (i.status !== 'gedaan' || T.herhaalt(i.taak) || i.datum >= nu));
+        its.forEach((i) => gebruikt.add(i));
+        voeg(dagNaam(d, nu), its, 'dag');
+      }
+      voeg('Wanneer het past', l.filter((i) => i.status === 'zonder'), '');
+      voeg('Gedaan', l.filter((i) => i.status === 'gedaan' && !i.elkeDag && !gebruikt.has(i)), '');
+      return G;
+    }
+    // Alles: elke taak één keer (behalve wat te laat is).
+    const laat = [], deadline = [], herh = [], zonder = [], klaar = [];
+    eigen.forEach((t) => {
+      if (t.weg) return;
+      const l = T.lijst(t, nu, nu);
+      l.filter((i) => i.status === 'telaat').forEach((i) => laat.push(i));
+      if (T.herhaalt(t)) {
+        const s = T.volgende(t, nu);
+        herh.push({ taak: t, sleutel: s, datum: s, status: s === nu ? 'vandaag' : s ? 'binnenkort' : 'gedaan' });
+      } else {
+        const i = l[0]; if (!i) return;
+        if (i.status === 'gedaan') klaar.push(i);
+        else if (i.status === 'zonder') zonder.push(i);
+        else if (i.status !== 'telaat') deadline.push(i);
+      }
+    });
+    voeg('Te laat', laat, '', true);
+    voeg('Met deadline', deadline, '');
+    voeg('Herhalend', herh, 'alles');
+    voeg('Zonder deadline', zonder, '');
+    voeg('Gedaan', klaar, '');
+    return G;
   }
 
   function teken() {
@@ -297,13 +376,14 @@
       av.textContent = m.naam.charAt(0);
       av.style.backgroundColor = m.kleur; av.style.color = tekstOp(m.kleur);
       if (f) { av.style.backgroundImage = "url('" + f + "')"; av.style.boxShadow = '0 0 0 3px ' + m.kleur; }
-      const lijst = [];
-      taken.filter((t) => t.wie === w).forEach((t) => lijst.push.apply(lijst, T.items(t, nu)));
-      const nOpen = lijst.filter((i) => i.status === 'telaat' || i.status === 'vandaag').length;
-      laat += lijst.filter((i) => i.status === 'telaat').length; open += nOpen;
+      const eigen = taken.filter((t) => t.wie === w && !t.weg);
+      const vandaagL = []; eigen.forEach((t) => vandaagL.push.apply(vandaagL, T.lijst(t, nu, nu)));
+      const nLaat = vandaagL.filter((i) => i.status === 'telaat').length;
+      const nOpen = vandaagL.filter((i) => i.status === 'vandaag').length;
+      laat += nLaat; open += nOpen;
       kol.querySelector('.naam').innerHTML = '<span></span><small></small>';
       kol.querySelector('.naam span').textContent = m.naam;
-      kol.querySelector('.naam small').textContent = nOpen ? nOpen + ' te doen vandaag' : lijst.length ? 'alles gedaan voor vandaag' : '';
+      kol.querySelector('.naam small').textContent = [nOpen ? nOpen + ' vandaag' : eigen.length ? 'niets meer vandaag' : '', nLaat ? nLaat + ' te laat' : ''].filter(Boolean).join(' · ');
       if (m.kind) {
         const pot = document.createElement('button'); pot.type = 'button'; pot.className = 'pot'; pot.id = 'pot-' + w;
         pot.innerHTML = sterSvg() + '<span></span>';
@@ -312,18 +392,21 @@
         pot.onclick = () => openPot(w);
         kol.querySelector('.kop').appendChild(pot);
       }
-      SECTIES.forEach(([st, kop]) => {
-        const its = lijst.filter((i) => i.status === st).sort((a, b) => (a.datum || '9999') < (b.datum || '9999') ? -1 : (a.datum || '9999') > (b.datum || '9999') ? 1 : a.taak.titel.localeCompare(b.taak.titel));
-        if (!its.length) return;
-        const sec = document.createElement('div'); sec.className = 'sectie' + (st === 'telaat' ? ' laat' : '');
-        sec.innerHTML = '<h3></h3>'; sec.querySelector('h3').textContent = kop;
-        its.forEach((i) => sec.appendChild(rij(i, m.kind)));
+      const G = groepen(eigen, nu);
+      G.forEach((g) => {
+        const sec = document.createElement('div'); sec.className = 'sectie' + (g.laat ? ' laat' : '');
+        sec.innerHTML = '<h3></h3>'; sec.querySelector('h3').textContent = g.kop;
+        g.items.forEach((i) => sec.appendChild(rij(i, m.kind, g.ctx)));
         kol.appendChild(sec);
       });
-      if (!lijst.length) { const l = document.createElement('div'); l.className = 'leegkol'; l.textContent = geladen ? 'Geen taken' : '…'; kol.appendChild(l); }
+      if (!G.length) {
+        const l = document.createElement('div'); l.className = 'leegkol';
+        l.textContent = !geladen ? '…' : !eigen.length ? 'Geen taken' : weergave === 'vandaag' ? 'Niets meer te doen vandaag' : weergave === 'week' ? 'Niets meer te doen deze week' : 'Geen taken';
+        kol.appendChild(l);
+      }
       k.appendChild(kol);
     });
-    $('sub').textContent = !geladen ? 'Laden…' : [open ? open + ' te doen vandaag' : 'Alles gedaan voor vandaag', laat ? laat + ' te laat' : ''].filter(Boolean).join(' · ');
+    $('sub').textContent = !geladen ? 'Laden…' : [open ? open + ' te doen vandaag' : 'Niets meer te doen vandaag', laat ? laat + ' te laat' : ''].filter(Boolean).join(' · ');
     if ($('potDlg').open) vulPot();
   }
 
@@ -477,7 +560,15 @@
     if (!open) taken.push(t);
     $('dlg').close();
     teken();
-    bewaar(t);
+    bewaar(t).then(() => {
+      if ($('melding').textContent) return; // opslaan mislukt: die melding laten staan
+      const nu = T.vandaag();
+      const d = T.herhaalt(t) ? T.volgende(t, nu) : (t.tegen || '');
+      const wanneer = !d ? 'zonder deadline' : d === nu ? 'vandaag' : d === T.plus(nu, 1) ? 'morgen' : (T.herhaalt(t) ? 'eerste keer ' : 'deadline ') + lang(d);
+      const zichtbaar = weergave === 'alles' || (d && d <= (weergave === 'week' ? T.eindeWeek(nu) : nu)) || (!d && weergave === 'week');
+      $('melding').textContent = 'Opgeslagen: ' + t.titel + ' (' + MENSEN[t.wie].naam + ', ' + wanneer + ')' + (zichtbaar ? '' : '. Je ziet ze bij "' + (d && d <= T.eindeWeek(nu) ? 'Deze week' : 'Alles') + '".');
+      clearTimeout(bewaar._t); bewaar._t = setTimeout(() => { if ($('melding').textContent.startsWith('Opgeslagen')) $('melding').textContent = ''; }, 8000);
+    });
   };
 
   /* ---------- sterrenpot ---------- */
@@ -558,6 +649,7 @@
   };
 
   /* ---------- laden ---------- */
+  tekenWeergave();
   tekenFilter();
   teken();
   const bezig = () => $('dlg').open || $('belDlg').open;
