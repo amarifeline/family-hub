@@ -18,6 +18,7 @@ shared/
   kiosk.js          keukengedrag: geen menu bij lang drukken, na 3 min terug naar start
   huisstijl.css     kleuren en lettertypes
   qrcode.js         QR-codes maken (qrcode-generator van Kazuhiko Arase, MIT-licentie)
+  jsbarcode.code128.js  Barcodes tekenen voor afhaalpakjes (JsBarcode van Johan Lindell, MIT-licentie)
   Miltona.otf       lettertype voor namen
 ```
 

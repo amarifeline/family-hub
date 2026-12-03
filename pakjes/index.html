@@ -59,6 +59,9 @@
   .qr svg { width: 100%; height: auto; display: block; }
   .qrtekst { font-family: var(--sans); font-size: 14px; color: var(--zacht); margin: 0 0 20px; }
   dialog .acties { justify-content: center; }
+  .afhaal { margin: 18px 0 4px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .afhaal #dAfhaalSvgVak { width: 100%; }
+  .afhaal img, .afhaal svg { display: block; background: #fff; border-radius: 12px; padding: 14px 18px; width: 100%; max-width: 560px; height: auto; box-sizing: border-box; margin: 0 auto; }
   .code { margin: 18px 0 4px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .codewaarde { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(20px, 2.4vw, 26px); letter-spacing: .06em; background: var(--room); border-radius: 12px; padding: 10px 16px; user-select: all; overflow-wrap: anywhere; }
 </style>
@@ -81,6 +84,11 @@
   <dialog id="dlg">
     <h2 id="dTitel"></h2>
     <div class="label" id="dSub"></div>
+    <div class="afhaal" id="dAfhaal" hidden>
+      <div class="label" id="dAfhaalTekst">Toon deze barcode in het afhaalpunt</div>
+      <img id="dAfhaalImg" alt="Afhaalbarcode" hidden>
+      <div id="dAfhaalSvgVak" hidden><svg id="dAfhaalSvg"></svg></div>
+    </div>
     <div class="code" id="dCode" hidden>
       <div class="label">Trackingcode</div>
       <div class="codewaarde" id="dCodeWaarde"></div>
@@ -100,6 +108,7 @@
 <script src="../shared/hub-db.js"></script>
 <script src="../shared/kiosk.js"></script>
 <script src="../shared/qrcode.js"></script>
+<script src="../shared/jsbarcode.code128.js"></script>
 <script>
   // Pakjes: komt van de server (hubDb.rpc('pakjes')), die de bestel- en verzendmails in Gmail leest.
   // Wat we zelf als "ontvangen" aantikken, staat in pakjes/verborgen = { ids: { <id>: 'yyyy-mm-dd' } }.
@@ -147,7 +156,7 @@
 
   function rijHtml(p) {
     const wat = p.wat || (p.ordernr ? 'Bestelling ' + p.ordernr : 'Bestelling');
-    const knop = (p.link || p.code) ? `<button class="knop vol" data-a="volg">${p.volgen || (p.link && p.code) ? 'Volgen' : p.link ? 'Bestelling bekijken' : 'Trackingcode'}</button>` : '';
+    const knop = (p.link || p.code) ? `<button class="knop vol" data-a="volg">${p.status === 'klaar' && (p.afhaalcode || p.code) ? 'Afhaalcode' : p.volgen || (p.link && p.code) ? 'Volgen' : p.link ? 'Bestelling bekijken' : 'Trackingcode'}</button>` : '';
     const ico = p.status === 'klaar' ? ICOON.winkel : p.status === 'besteld' ? ICOON.bon : ICOON.doos;
     const w = wanneer(p);
     return `<li class="pakje" data-st="${esc(p.status)}" data-id="${esc(p.id)}">
@@ -211,10 +220,26 @@
     openLink = p.link || '';
     $('dTitel').textContent = p.wat || (p.ordernr ? 'Bestelling ' + p.ordernr : p.winkel);
     $('dSub').textContent = p.winkel + (p.ordernr && p.wat ? ' · ' + p.ordernr : '');
-    $('dCode').hidden = !p.code;
+    // Klaar om af te halen: de barcode groot tonen, zodat je ze kan laten scannen of met je gsm kan fotograferen.
+    const afhalen = p.status === 'klaar' && (p.afhaalcode || p.code);
+    $('dAfhaal').hidden = !afhalen;
+    $('dAfhaalImg').hidden = true; $('dAfhaalSvgVak').hidden = true;
+    if (afhalen) {
+      $('dAfhaalTekst').textContent = 'Toon deze barcode in het afhaalpunt' + (p.tot ? ' (tot ' + new Date(p.tot + 'T12:00').toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' }) + ')' : '');
+      const teken = () => {
+        try { JsBarcode('#dAfhaalSvg', p.code, { format: 'CODE128', displayValue: true, fontSize: 18, height: 110, margin: 0, width: 2 }); $('dAfhaalSvgVak').hidden = false; }
+        catch (e) { /* geen code om te tekenen */ }
+      };
+      if (p.afhaalcode) {
+        $('dAfhaalImg').onload = () => { $('dAfhaalImg').hidden = false; };
+        $('dAfhaalImg').onerror = () => { if (p.code) teken(); };
+        $('dAfhaalImg').src = p.afhaalcode;
+      } else teken();
+    }
+    $('dCode').hidden = !p.code || afhalen; // bij afhalen staat het nummer al onder de barcode
     $('dCodeWaarde').textContent = p.code || '';
     $('dKopieer').textContent = 'Kopiëren';
-    $('dLinkDeel').hidden = !p.link;
+    $('dLinkDeel').hidden = !p.link || afhalen;
     $('dOpen').hidden = !p.link;
     $('dOpen').textContent = p.volgen ? 'Volg het pakje hier' : 'Bekijk de bestelling hier';
     $('dQr').innerHTML = '';
