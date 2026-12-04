@@ -86,6 +86,8 @@
   .iconen button svg { width: 30px; height: 30px; stroke: var(--navy); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .iconen button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); }
   .iconen button[aria-pressed="true"] svg { stroke: var(--wit); }
+  .blokrij { font-family: var(--sans); font-size: 16px; margin-bottom: 8px; }
+  .blokrij input { width: 84px; min-height: 48px; font-family: var(--sans); font-size: 17px; text-align: center; color: var(--navy); border: 1px solid var(--beige); border-radius: 12px; margin: 0 6px; background: var(--wit); }
   .hint { font-family: var(--sans); font-size: 13px; color: var(--zacht); margin-top: 8px; }
   .acties { display: flex; justify-content: space-between; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
   .acties div { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -138,6 +140,11 @@
       <div class="veld"><span class="label">Hoe vaak</span><div class="snel" id="fHerhaal"></div></div>
       <div class="veld" id="vTegen"><label class="label" for="fTegen">Deadline (mag leeg)</label><input type="date" id="fTegen"><div class="snel" id="fTegenSnel"></div></div>
       <div class="veld" id="vDagen"><span class="label">Op welke dagen</span><div class="snel dagen" id="fDagen"></div></div>
+      <div class="veld" id="vBlok"><span class="label">Periodes</span>
+        <div class="blokrij"><label>Elke dag, gedurende <input type="number" id="fAan" min="1" max="365" inputmode="numeric"> dagen</label></div>
+        <div class="blokrij"><label>dan <input type="number" id="fUit" min="0" max="365" inputmode="numeric"> dagen niet</label></div>
+        <div class="blokrij"><label>en dat <input type="number" id="fKeer" min="0" max="99" inputmode="numeric"> keer <span class="hint">(0 = blijft doorgaan)</span></label></div>
+        <div class="hint" id="fBlokHint"></div></div>
       <div class="veld" id="vStart"><label class="label" for="fStart" id="fStartLabel">Vanaf</label><input type="date" id="fStart"></div>
       <div class="veld" id="vVast"><span class="label">Niet gedaan op de dag zelf?</span><div class="snel" id="fVast"></div><div class="hint" id="fVastHint"></div></div>
       <div class="veld" id="vPunten"><span class="label">Sterren</span><div class="snel" id="fPunten"></div></div>
@@ -176,7 +183,7 @@
 <script src="../shared/config.js"></script>
 <script src="../shared/hub-db.js"></script>
 <script src="../shared/kiosk.js"></script>
-<script src="../shared/taken.js?v=2"></script>
+<script src="../shared/taken.js?v=3"></script>
 <script>
   // Collecties: taken/<id> (zie shared/taken.js), beloningen/<id> = { titel, prijs, voor: 'mila' | 'finn' | '' (allebei) },
   // inwissel/<id> = { wie, titel, prijs, op: 'JJJJ-MM-DD' }. Sterren = verdiend met taken − ingewisseld.
@@ -189,8 +196,8 @@
     finn: { naam: 'Finn', kleur: '#C7E6FD', kind: true },
   };
   const KINDEREN = ['mila', 'finn'];
-  const HERHAAL = [['nee', 'Eenmalig'], ['dag', 'Elke dag'], ['week', 'Elke week'], ['2week', 'Om de 2 weken'], ['maand', 'Elke maand']];
-  const HERHAALTEKST = { dag: 'elke dag', week: 'elke week', '2week': 'om de 2 weken', maand: 'elke maand' };
+  const HERHAAL = [['nee', 'Eenmalig'], ['dag', 'Elke dag'], ['week', 'Elke week'], ['2week', 'Om de 2 weken'], ['maand', 'Elke maand'], ['blok', 'Periodes']];
+  const HERHAALTEKST = { dag: 'elke dag', week: 'elke week', '2week': 'om de 2 weken', maand: 'elke maand', blok: 'periodes' };
   const DAGKORT = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo'];
   const STER = 'M12 2.8l2.75 5.6 6.15.9-4.45 4.35 1.05 6.1L12 16.85l-5.5 2.9 1.05-6.1L3.1 9.3l6.15-.9Z';
   $('sterPad').setAttribute('d', STER);
@@ -260,7 +267,13 @@
   }
 
   /* ---------- lijst ---------- */
-  const herhaalTekst = (t) => '↻ ' + HERHAALTEKST[t.herhaal] + (t.dagen && t.dagen.length && (t.herhaal === 'week' || t.herhaal === '2week') ? ' (' + t.dagen.slice().sort().map((d) => DAGKORT[d - 1].toLowerCase()).join(', ') + ')' : '');
+  const blokTekst = (t) => {
+    const n = Number(t.keer) || 0, aan = Number(t.aan) || 1, uit = Number(t.uit) || 0;
+    let laatste = '';
+    if (n) { const l = T.plus(t.start, (n - 1) * (aan + uit) + aan - 1); laatste = ', ' + n + '× (tot ' + lang(l) + ')'; }
+    return '↻ ' + aan + ' d wel, ' + uit + ' d niet' + laatste;
+  };
+  const herhaalTekst = (t) => t.herhaal === 'blok' ? blokTekst(t) : '↻ ' + HERHAALTEKST[t.herhaal] + (t.dagen && t.dagen.length && (t.herhaal === 'week' || t.herhaal === '2week') ? ' (' + t.dagen.slice().sort().map((d) => DAGKORT[d - 1].toLowerCase()).join(', ') + ')' : '');
   function dagNaam(d, nu) {
     const l = lang(d);
     return d === nu ? 'Vandaag · ' + l : d === T.plus(nu, 1) ? 'Morgen · ' + l : l.charAt(0).toUpperCase() + l.slice(1);
@@ -274,6 +287,8 @@
       delen.push('<b>' + (T.herhaalt(t) ? 'was voor ' : 'deadline was ') + lang(i.datum) + ' (' + (n === 1 ? 'gisteren' : n + ' dagen geleden') + ')</b>');
     } else if (i.status === 'gedaan') {
       delen.push('gedaan' + (i.op && i.op !== nu ? ' op ' + lang(i.op) : ''));
+    } else if (ctx === 'elkedag' && i.datum !== nu) {
+      delen.push('<b>vanaf ' + (i.datum === T.plus(nu, 1) ? 'morgen' : lang(i.datum)) + '</b>');
     } else if (ctx === 'alles' && T.herhaalt(t)) {
       if (i.datum) delen.push('volgende: <b>' + (i.datum === nu ? 'vandaag' : i.datum === T.plus(nu, 1) ? 'morgen' : lang(i.datum)) + '</b>');
     } else if (!T.herhaalt(t)) {
@@ -325,7 +340,7 @@
       const eind = T.eindeWeek(nu);
       const l = []; eigen.forEach((t) => l.push.apply(l, T.lijst(t, nu, eind)));
       voeg('Te laat', l.filter((i) => i.status === 'telaat'), '', true);
-      voeg('Elke dag', l.filter((i) => i.elkeDag), 'dag');
+      voeg('Elke dag', l.filter((i) => i.elkeDag), 'elkedag');
       const gebruikt = new Set();
       for (let d = nu; d <= eind; d = T.plus(d, 1)) {
         const its = l.filter((i) => !i.elkeDag && i.status !== 'telaat' && i.datum === d && (i.status !== 'gedaan' || T.herhaalt(i.taak) || i.datum >= nu));
@@ -491,6 +506,12 @@
       tekenForm();
     });
     $('vStart').hidden = !herh;
+    $('vBlok').hidden = f.herhaal !== 'blok';
+    if (f.herhaal === 'blok') {
+      const aan = Math.max(1, Number($('fAan').value) || 1), uit = Math.max(0, Number($('fUit').value) || 0), keer = Math.max(0, Number($('fKeer').value) || 0);
+      const st = $('fStart').value || T.vandaag();
+      $('fBlokHint').textContent = keer ? 'Laatste dag: ' + lang(T.plus(st, (keer - 1) * (aan + uit) + aan - 1)) + '.' : 'Gaat door tot je de taak verwijdert.';
+    }
     $('fStartLabel').textContent = f.herhaal === 'maand' ? 'Vanaf (en op deze dag van de maand)' : f.herhaal === '2week' ? 'Vanaf (de eerste week)' : 'Vanaf';
     $('vVast').hidden = !herh;
     knoppen($('fVast'), [[false, 'Gewoon overslaan'], [true, 'Tonen als te laat']], f.vast, (k) => { f.vast = k; tekenForm(); });
@@ -509,7 +530,8 @@
     });
   }
   $('fTegen').addEventListener('input', tekenForm);
-  $('fStart').addEventListener('input', () => { if (f.herhaal === 'maand') tekenForm(); });
+  $('fStart').addEventListener('input', () => { if (f.herhaal === 'maand' || f.herhaal === 'blok') tekenForm(); });
+  ['fAan', 'fUit', 'fKeer'].forEach((id) => $(id).addEventListener('input', tekenForm));
 
   function bewerk(t) {
     if (!db) return;
@@ -524,6 +546,9 @@
     $('fTitel').value = t ? t.titel : '';
     $('fTegen').value = t ? (t.tegen || '') : '';
     $('fStart').value = t && t.start ? t.start : T.vandaag();
+    $('fAan').value = t && t.aan ? t.aan : 10;
+    $('fUit').value = t && t.uit != null ? t.uit : 20;
+    $('fKeer').value = t && t.keer != null ? t.keer : 3;
     $('fWeg').hidden = !t; zetTerug($('fWeg'));
     tekenForm();
     $('dlg').showModal();
@@ -554,6 +579,9 @@
       t.start = $('fStart').value || T.vandaag();
       t.vast = !!f.vast;
       if (f.herhaal === 'week' || f.herhaal === '2week') t.dagen = f.dagen.slice().sort(); else delete t.dagen;
+      if (f.herhaal === 'blok') {
+        t.aan = Math.max(1, Number($('fAan').value) || 1); t.uit = Math.max(0, Number($('fUit').value) || 0); t.keer = Math.max(0, Number($('fKeer').value) || 0);
+      } else { delete t.aan; delete t.uit; delete t.keer; }
       delete t.tegen;
     }
     if (kind) { t.punten = f.punten; t.icoon = f.icoon; } else { delete t.punten; delete t.icoon; }

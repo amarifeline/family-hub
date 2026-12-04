@@ -4,7 +4,9 @@
  *
  * Eén document per taak: taken/<id> = {
  *   titel, wie: 'feline' | 'aaron' | 'mila' | 'finn',
- *   herhaal: 'nee' | 'dag' | 'week' | '2week' | 'maand',
+ *   herhaal: 'nee' | 'dag' | 'week' | '2week' | 'maand' | 'blok',
+ *   aan, uit, keer              — bij 'blok': elke dag gedurende `aan` dagen, dan `uit` dagen niet, en zo `keer` keer
+ *                                 (keer 0 = blijft doorgaan), te tellen vanaf start
  *   tegen: 'JJJJ-MM-DD' of ''   — enkel bij eenmalig: deadline (leeg = geen deadline),
  *   start: 'JJJJ-MM-DD'         — bij herhaling: vanaf wanneer (bij 'maand' ook de dag van de maand),
  *   dagen: [1..7]               — bij 'week' en '2week' (1 = maandag),
@@ -37,6 +39,11 @@
     if (s < start) return false;
     switch (t.herhaal) {
       case 'dag': return true;
+      case 'blok': {
+        const aan = Number(t.aan) || 1, cyclus = aan + (Number(t.uit) || 0), d = verschil(start, s);
+        if (Number(t.keer) && Math.floor(d / cyclus) >= Number(t.keer)) return false;
+        return d % cyclus < aan;
+      }
       case 'week': return (t.dagen || []).indexOf(weekdag(s)) >= 0;
       case '2week': return (t.dagen || []).indexOf(weekdag(s)) >= 0 && (verschil(maandagVan(start), maandagVan(s)) / 7) % 2 === 0;
       case 'maand': {
@@ -93,7 +100,8 @@
    * Elk item: { taak, sleutel, datum ('' = geen deadline), status, elkeDag? }
    * status: 'telaat' | 'vandaag' | 'binnenkort' (na vandaag, binnen het bereik) | 'later' (eenmalig, na het bereik)
    *         | 'zonder' (eenmalig zonder deadline) | 'gedaan'
-   * Een dagelijkse taak geeft enkel de beurt van vandaag, met elkeDag: true.
+   * Een dagelijkse taak (ook 'blok') geeft één beurt, met elkeDag: true: die van vandaag,
+   * of als ze vandaag niet valt de eerste binnen het bereik.
    */
   function lijst(t, nu, tot) {
     nu = nu || vandaag();
@@ -111,8 +119,10 @@
         if (!gedaan[s]) out.push({ taak: t, sleutel: s, datum: s, status: 'telaat' });
       });
     }
-    const elkeDag = t.herhaal === 'dag';
-    beurten(t, nu, elkeDag ? nu : tot).forEach((s) => {
+    const elkeDag = t.herhaal === 'dag' || t.herhaal === 'blok';
+    let b = beurten(t, nu, tot);
+    if (elkeDag) b = b.slice(0, 1);
+    b.forEach((s) => {
       const klaar = gedaan[s];
       out.push({ taak: t, sleutel: s, datum: s, status: klaar ? 'gedaan' : s === nu ? 'vandaag' : 'binnenkort', op: klaar && klaar.op, elkeDag });
     });
@@ -123,7 +133,7 @@
   function volgende(t, nu) {
     nu = nu || vandaag();
     if (!herhaalt(t)) return '';
-    for (let s = nu, i = 0; i < 400; i++, s = plus(s, 1)) if (valtOp(t, s) && !(t.gedaan || {})[s]) return s;
+    for (let s = nu, i = 0; i < 800; i++, s = plus(s, 1)) if (valtOp(t, s) && !(t.gedaan || {})[s]) return s;
     return '';
   }
 
