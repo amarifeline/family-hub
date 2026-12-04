@@ -66,6 +66,24 @@
   .kind .vink svg { width: 30px; height: 30px; }
   .vlieg { position: fixed; z-index: 50; pointer-events: none; width: 40px; height: 40px; fill: #E2A93B; stroke: #C98E22; transition: transform .7s cubic-bezier(.5,-.3,.6,1), opacity .7s; }
 
+  /* Goed te keuren (afgevinkt op de kidsversie) */
+  .keuren { flex: none; background: var(--wit); border: 1px solid #EBD3A1; border-radius: var(--radius); overflow: hidden; }
+  .keuren h3 { margin: 0; padding: 12px 16px; font-family: var(--sans); font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--navy); background: #FBEFD5; border-bottom: 1px solid #EBD3A1; }
+  .krij { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 12px; }
+  .krij + .krij { border-top: 1px solid var(--lijn); }
+  .krij .avatar { width: 44px; height: 44px; font-size: 22px; }
+  .krij .prent { flex: none; width: 48px; height: 48px; border-radius: 14px; background: var(--k); display: grid; place-items: center; }
+  .krij .prent svg { width: 30px; height: 30px; stroke: var(--navy); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .krij .tekst { flex: 1; min-width: 0; font-family: var(--serif); font-size: 20px; line-height: 1.2; }
+  .krij .tekst small { display: block; font-family: var(--sans); font-size: 12px; color: var(--zacht); margin-top: 2px; }
+  .krij .ja, .krij .nee { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--beige); background: var(--wit); display: grid; place-items: center; cursor: pointer; padding: 0; }
+  .krij .ja { background: #7A9A7E; border-color: #7A9A7E; }
+  .krij .ja svg, .krij .nee svg { width: 24px; height: 24px; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .krij .ja svg { stroke: var(--wit); }
+  .krij .nee svg { stroke: #A5604F; }
+  .taak.wacht .vink { background: #FBEFD5; border-color: #E2A93B; }
+  .taak.wacht .vink svg { opacity: 1; stroke: #C98E22; }
+
   .noot { font-family: var(--serif); font-size: 16px; color: var(--zacht); text-align: center; margin: 0; }
 
   /* Vensters */
@@ -128,8 +146,9 @@
   </div>
 
   <div class="melding" id="melding" role="status"></div>
+  <section class="keuren" id="keuren" hidden aria-label="Goed te keuren"></section>
   <main class="kolommen" id="kolommen"></main>
-  <p class="noot">Tik op het rondje om af te vinken (nog eens tikken zet het terug). Tik op een taak om ze aan te passen. Kinderen verdienen sterren; tik op hun sterrenpot om een beloning in te wisselen.</p>
+  <p class="noot">Tik op het rondje om af te vinken (nog eens tikken zet het terug). Tik op een taak om ze aan te passen. Kinderen verdienen sterren; tik op hun sterrenpot om een beloning in te wisselen. Wat de kinderen zelf afvinken op hun iPad, komt eerst bij "Goed te keuren": de sterren tellen pas na ✓.</p>
 
   <!-- Taak toevoegen of aanpassen -->
   <dialog id="dlg">
@@ -183,7 +202,7 @@
 <script src="../shared/config.js"></script>
 <script src="../shared/hub-db.js"></script>
 <script src="../shared/kiosk.js"></script>
-<script src="../shared/taken.js?v=3"></script>
+<script src="../shared/taken.js?v=4"></script>
 <script>
   // Collecties: taken/<id> (zie shared/taken.js), beloningen/<id> = { titel, prijs, voor: 'mila' | 'finn' | '' (allebei) },
   // inwissel/<id> = { wie, titel, prijs, op: 'JJJJ-MM-DD' }. Sterren = verdiend met taken − ingewisseld.
@@ -203,6 +222,8 @@
   $('sterPad').setAttribute('d', STER);
   const sterSvg = (cls) => '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '><path d="' + STER + '"/></svg>';
   const VINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  const KRUIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
+  const ZANDLOPER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10M7 20.5h10M8 3.5c0 5 8 5.5 8 8.5s-8 3.5-8 8.5M16 3.5c0 5-8 5.5-8 8.5s8 3.5 8 8.5"/></svg>';
   const PRENTEN = {
     ster: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9Z"/>',
     tanden: '<path d="M7 3c-2 0-3.5 1.7-3.5 4.2 0 3 1.3 5 2 8 .5 2.4 1 5.8 2.6 5.8 1.4 0 1.5-3 2-5 .3-1.2.9-1.6 1.9-1.6s1.6.4 1.9 1.6c.5 2 .6 5 2 5 1.6 0 2.1-3.4 2.6-5.8.7-3 2-5 2-8C20.5 4.7 19 3 17 3c-2 0-3 1-5 1S9 3 7 3Z"/>',
@@ -303,11 +324,13 @@
   function rij(i, kind, ctx) {
     const t = i.taak;
     const el = document.createElement('div');
-    el.className = 'taak' + (i.status === 'gedaan' ? ' af' : '') + (i.status === 'telaat' ? ' telaat' : '');
+    const wacht = i.status === 'gedaan' && ((t.gedaan || {})[i.sleutel] || {}).wacht;
+    el.className = 'taak' + (wacht ? ' wacht' : i.status === 'gedaan' ? ' af' : '') + (i.status === 'telaat' ? ' telaat' : '');
     const v = document.createElement('button');
-    v.type = 'button'; v.className = 'vink'; v.innerHTML = VINK;
-    v.setAttribute('aria-label', i.status === 'gedaan' ? 'Terugzetten: ' + t.titel : 'Afvinken: ' + t.titel);
-    if (i.sleutel) v.onclick = () => vink(i, v); else v.disabled = true;
+    v.type = 'button'; v.className = 'vink'; v.innerHTML = wacht ? ZANDLOPER : VINK;
+    v.setAttribute('aria-label', wacht ? 'Goedkeuren: ' + t.titel : i.status === 'gedaan' ? 'Terugzetten: ' + t.titel : 'Afvinken: ' + t.titel);
+    if (wacht) v.onclick = () => keurTaak(t, i.sleutel, true, v);
+    else if (i.sleutel) v.onclick = () => vink(i, v); else v.disabled = true;
     el.appendChild(v);
     if (kind) {
       const p = document.createElement('span'); p.className = 'prent'; p.innerHTML = prent(t.icoon);
@@ -317,7 +340,7 @@
     const tx = document.createElement('button'); tx.type = 'button'; tx.className = 'tekst';
     tx.innerHTML = '<span class="wat"></span><span class="wanneer"></span>';
     tx.querySelector('.wat').textContent = t.titel;
-    tx.querySelector('.wanneer').innerHTML = (kind ? '<span class="sterren">' + '★'.repeat(Number(t.punten) || 1) + '</span>' : '') + wanneerTekst(i, ctx);
+    tx.querySelector('.wanneer').innerHTML = (kind ? '<span class="sterren">' + '★'.repeat(Number(t.punten) || 1) + '</span>' : '') + (wacht ? 'afgevinkt op de iPad, wacht op goedkeuring' : wanneerTekst(i, ctx));
     tx.onclick = () => bewerk(t);
     el.appendChild(tx);
     return el;
@@ -422,7 +445,72 @@
       k.appendChild(kol);
     });
     $('sub').textContent = !geladen ? 'Laden…' : [open ? open + ' te doen vandaag' : 'Niets meer te doen vandaag', laat ? laat + ' te laat' : ''].filter(Boolean).join(' · ');
+    tekenKeuren();
     if ($('potDlg').open) vulPot();
+  }
+
+  /* ---------- goed te keuren (kidsversie) ---------- */
+  function avatar(w) {
+    const a = document.createElement('span'); a.className = 'avatar';
+    a.style.background = MENSEN[w].kleur; a.style.color = tekstOp(MENSEN[w].kleur);
+    a.textContent = MENSEN[w].naam[0];
+    if (FOTOS[w]) { a.classList.add('foto'); a.style.backgroundImage = 'url("' + FOTOS[w] + '")'; }
+    return a;
+  }
+  function tekenKeuren() {
+    const k = $('keuren');
+    const taakRijen = T.teKeuren(taken);
+    const vragen = inwissel.filter((i) => i.wacht).sort((a, b) => (a.op > b.op ? 1 : -1));
+    const n = taakRijen.length + vragen.length;
+    k.hidden = !n;
+    k.innerHTML = '';
+    if (!n) return;
+    const h = document.createElement('h3'); h.textContent = 'Goed te keuren (' + n + ')'; k.appendChild(h);
+    const knoppen = (el, ja, nee, wat) => {
+      const j = document.createElement('button'); j.type = 'button'; j.className = 'ja'; j.innerHTML = VINK; j.setAttribute('aria-label', 'Goedkeuren: ' + wat); j.onclick = () => ja(j);
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'nee'; x.innerHTML = KRUIS; x.setAttribute('aria-label', 'Afwijzen: ' + wat); x.onclick = () => nee(x);
+      el.appendChild(x); el.appendChild(j);
+    };
+    taakRijen.forEach((r) => {
+      const t = r.taak, el = document.createElement('div'); el.className = 'krij';
+      el.appendChild(avatar(t.wie));
+      const p = document.createElement('span'); p.className = 'prent'; p.innerHTML = prent(t.icoon); p.style.setProperty('--k', MENSEN[t.wie].kleur); el.appendChild(p);
+      const tx = document.createElement('div'); tx.className = 'tekst'; tx.innerHTML = '<span></span><small></small>';
+      tx.querySelector('span').textContent = t.titel;
+      const beurt = r.sleutel === 'x' ? '' : r.sleutel === T.vandaag() ? '' : ' · voor ' + lang(r.sleutel);
+      tx.querySelector('small').innerHTML = '<span class="sterren">' + '★'.repeat(r.p || 1) + '</span> ' + MENSEN[t.wie].naam + ' vinkte af ' + (r.op === T.vandaag() ? 'vandaag' : 'op ' + lang(r.op)) + beurt;
+      el.appendChild(tx);
+      knoppen(el, (b) => keurTaak(t, r.sleutel, true, b), () => keurTaak(t, r.sleutel, false), t.titel);
+      k.appendChild(el);
+    });
+    vragen.forEach((i) => {
+      const el = document.createElement('div'); el.className = 'krij';
+      el.appendChild(avatar(i.wie));
+      const tx = document.createElement('div'); tx.className = 'tekst'; tx.innerHTML = '<span></span><small></small>';
+      tx.querySelector('span').textContent = i.titel;
+      tx.querySelector('small').innerHTML = MENSEN[i.wie].naam + ' wil een beloning inwisselen voor <b>' + i.prijs + ' ★</b>';
+      el.appendChild(tx);
+      knoppen(el, () => keurVraag(i, true), () => keurVraag(i, false), i.titel);
+      k.appendChild(el);
+    });
+  }
+  async function keurTaak(t, sleutel, ja, knop) {
+    const g = (t.gedaan || {})[sleutel];
+    if (!g || !g.wacht) return;
+    if (ja) { delete g.wacht; if (knop) vlieg(knop, t.wie, Number(g.p) || 1); }
+    else delete t.gedaan[sleutel]; // afgewezen: de taak staat weer open
+    teken();
+    await bewaar(t);
+  }
+  async function keurVraag(i, ja) {
+    if (ja) {
+      delete i.wacht; teken();
+      try { await db.doc('inwissel/' + i.id).set({ wie: i.wie, titel: i.titel, prijs: i.prijs, op: T.vandaag() }); }
+      catch (e) { $('melding').textContent = 'Opslaan lukte niet.'; }
+    } else {
+      inwissel = inwissel.filter((x) => x !== i); teken();
+      try { await db.doc('inwissel/' + i.id).delete(); } catch (e) { $('melding').textContent = 'Opslaan lukte niet.'; }
+    }
   }
 
   /* ---------- afvinken ---------- */
@@ -631,7 +719,7 @@
       $('pLijst').appendChild(li);
     });
     const hist = inwissel.filter((i) => i.wie === w).sort((a, b) => (b.op > a.op ? 1 : -1)).slice(0, 5);
-    $('pGeschiedenis').textContent = hist.length ? 'Laatst ingewisseld: ' + hist.map((i) => i.titel + ' (' + lang(i.op) + ')').join(' · ') : '';
+    $('pGeschiedenis').textContent = hist.length ? 'Laatst ingewisseld: ' + hist.map((i) => i.titel + ' (' + (i.wacht ? 'aangevraagd, wacht op goedkeuring' : lang(i.op)) + ')').join(' · ') : '';
   }
   $('pSluit').onclick = () => $('potDlg').close();
   $('pNieuw').onclick = () => bewerkBel(null);

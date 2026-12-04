@@ -11,6 +11,9 @@ cadeaubonnen/       cadeaubonnen met waarde en vervaldatum (collectie cadeaubonn
 pakjes/             bestellingen die we nog verwachten, uit Gmail (met QR-code om te volgen)
 taken/              taken per persoon (eenmalig of herhalend, met deadline), sterren en beloningen voor de kinderen
 instellingen/       verbinding en sleutel nakijken, opslag testen
+kids/               kidsversie voor de iPads van Mila en Finn: eigen taken afvinken (wij keuren goed),
+                    sterrenpot met beloningen aanvragen, fruit van vandaag, aftellen. Eigen sleutel per kind
+                    (Apps Script: Kids.gs, maakKidsSleutels). Voorbeeld zonder server: kids/?demo=mila
 shared/
   config.js         adres van de opslag (Apps Script)
   hub-db.js         de opslag, zelfde aanroepen als in Claude-artefacts

@@ -13,7 +13,8 @@
  *   vast: true/false            — bij herhaling: niet gedaan op de dag zelf = te laat (anders vervalt hij gewoon),
  *   punten: 1..3                — sterren voor de kinderen,
  *   icoon: 'tanden' | ...       — prentje voor de kinderen,
- *   gedaan: { '<datum van de beurt>' of 'x' (eenmalig): { op: 'JJJJ-MM-DD', p: punten } },
+ *   gedaan: { '<datum van de beurt>' of 'x' (eenmalig): { op: 'JJJJ-MM-DD', p: punten, wacht? } },
+ *                                 wacht: true = afgevinkt op de kidsversie, nog niet goedgekeurd (telt nog geen sterren)
  *   weg: true                   — verwijderd, maar de verdiende sterren blijven tellen
  * }
  */
@@ -146,15 +147,24 @@
     return n;
   }
 
-  // Sterren: verdiend met afgevinkte taken, min wat ingewisseld is.
+  // Sterren: verdiend met afgevinkte (en goedgekeurde) taken, min wat ingewisseld is.
   function verdiend(taken, wie) {
     let n = 0;
     taken.forEach((t) => {
       if (t.wie !== wie) return;
-      Object.values(t.gedaan || {}).forEach((g) => { n += Number(g && g.p) || 0; });
+      Object.values(t.gedaan || {}).forEach((g) => { if (g && !g.wacht) n += Number(g.p) || 0; });
     });
     return n;
   }
 
-  window.hubTaken = { vandaag, plus, weekdag, valtOp, beurten, items, lijst, volgende, eindeWeek, telLaat, verdiend, herhaalt };
+  // Wat de kinderen op de kidsversie afvinkten en nog goedgekeurd moet worden: [{ taak, sleutel, op, p }]
+  function teKeuren(taken) {
+    const out = [];
+    taken.forEach((t) => {
+      Object.entries(t.gedaan || {}).forEach(([s, g]) => { if (g && g.wacht) out.push({ taak: t, sleutel: s, op: g.op, p: Number(g.p) || 0 }); });
+    });
+    return out.sort((a, b) => (a.op < b.op ? -1 : a.op > b.op ? 1 : 0));
+  }
+
+  window.hubTaken = { vandaag, plus, weekdag, valtOp, beurten, items, lijst, volgende, eindeWeek, telLaat, verdiend, teKeuren, herhaalt };
 })();

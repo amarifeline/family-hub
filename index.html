@@ -66,6 +66,7 @@
   .tegel .teller { position: absolute; top: clamp(10px, 1.2vw, 18px); right: clamp(10px, 1.2vw, 18px); min-width: clamp(30px, 2.6vw, 40px); height: clamp(30px, 2.6vw, 40px); padding: 0 8px; border-radius: 999px; background: var(--navy); color: var(--wit); font-family: var(--sans); font-weight: 500; font-size: clamp(14px, 1.2vw, 18px); display: grid; place-items: center; font-variant-numeric: tabular-nums; }
   .tegel .teller[hidden] { display: none; }
   .tegel .teller.rood { background: #A5604F; }
+  .tegel .teller.links { right: auto; left: clamp(10px, 1.2vw, 18px); background: #E2A93B; color: var(--navy); }
   button.tegel { font: inherit; cursor: pointer; padding: 0; }
   button.tegel:active { background: var(--room); }
   .groepkop { display: flex; align-items: center; gap: 18px; margin-bottom: calc(-1 * clamp(8px, 2vh, 24px)); }
@@ -126,7 +127,7 @@
 <script src="shared/config.js"></script>
 <script src="shared/hub-db.js"></script>
 <script src="shared/kiosk.js"></script>
-<script src="shared/taken.js?v=3"></script>
+<script src="shared/taken.js?v=4"></script>
 <script>
   // De apps op het startscherm. Een nieuwe app = één regel erbij.
   // Een tegel met "groep" opent eerst een map met de tegels erin.
@@ -144,7 +145,7 @@
       { titel: 'Cadeaubonnen', href: 'cadeaubonnen/', icoon: 'bon', label: true, teller: 'bonnen' },
     ] },
     { titel: 'Pakjes', href: 'pakjes/', icoon: 'enveloppe', teller: 'pakjes' },
-    { titel: 'Taken', href: 'taken/', icoon: 'taken', teller: 'taken', rood: true },
+    { titel: 'Taken', href: 'taken/', icoon: 'taken', teller: 'taken', rood: true, teller2: 'keuren' },
   ];
 
   const ICONEN = {
@@ -210,6 +211,7 @@
       el.setAttribute('aria-label', a.titel);
       el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONEN[a.icoon] + '</svg>';
       if (a.teller) { const t = document.createElement('span'); t.className = 'teller' + (a.rood ? ' rood' : ''); t.dataset.teller = a.teller; t.hidden = true; el.appendChild(t); }
+      if (a.teller2) { const t = document.createElement('span'); t.className = 'teller links'; t.dataset.teller = a.teller2; t.title = 'Goed te keuren'; t.hidden = true; el.appendChild(t); }
       if (a.label) { const l = document.createElement('span'); l.className = 'tlabel'; l.textContent = a.titel; el.appendChild(l); el.classList.add('met-label'); }
       wrap.appendChild(el);
     });
@@ -223,7 +225,7 @@
     document.querySelectorAll('[data-teller]').forEach((el) => {
       const n = tellers[el.dataset.teller] || 0;
       el.textContent = n; el.hidden = !n;
-      el.parentElement.setAttribute('aria-label', el.parentElement.getAttribute('aria-label').replace(/ \(\d+\)$/, '') + (n ? ' (' + n + ')' : ''));
+      if (!el.classList.contains('links')) el.parentElement.setAttribute('aria-label', el.parentElement.getAttribute('aria-label').replace(/ \(\d+\)$/, '') + (n ? ' (' + n + ')' : ''));
     });
   }
   async function telPakjes() {
@@ -265,12 +267,19 @@
   } catch (e) { /* geen opslag */ }
   window.addEventListener('hashchange', toonBonnen);
   setInterval(toonBonnen, 10 * 60000);
-  // Taken: rood bolletje met het aantal taken dat te laat is.
-  let taken = [];
-  const telTaken = () => { tellers.taken = hubTaken.telLaat(taken); toonTellers(); };
+  // Taken: rood bolletje (rechts) = aantal taken te laat; geel bolletje (links) = wat de kinderen
+  // op hun iPad afvinkten of aanvroegen en nog goedgekeurd moet worden.
+  let taken = [], vragen = 0;
+  const telTaken = () => { tellers.taken = hubTaken.telLaat(taken); tellers.keuren = hubTaken.teKeuren(taken).length + vragen; toonTellers(); };
   try {
     hubDb.db.collection('taken').onSnapshot((snap) => {
       taken = snap.docs.map((d) => d.data() || {});
+      telTaken();
+    }, () => { /* tabblad bestaat nog niet */ });
+  } catch (e) { /* geen opslag */ }
+  try {
+    hubDb.db.collection('inwissel').onSnapshot((snap) => {
+      vragen = snap.docs.filter((d) => (d.data() || {}).wacht).length;
       telTaken();
     }, () => { /* tabblad bestaat nog niet */ });
   } catch (e) { /* geen opslag */ }
