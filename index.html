@@ -166,11 +166,12 @@
   const wrap = document.getElementById('tegels');
   // Aftellen naar vaste dagen (maand 1-12). Na de dag schuift het door naar volgend jaar.
   const AFTELLEN = [
-    { wat: 'Sinterklaas', maand: 12, dag: 6, icoon: 'mijter' },
     { wat: 'Kerstmis', maand: 12, dag: 24, icoon: 'boom' },
+    { wat: 'Verjaardag Mila', maand: 2, dag: 2, icoon: 'taart' },
   ];
   const SYMBOLEN = {
     mijter: '<path d="M6 21h12l-.6-9.5C16.9 7.2 14.8 4.3 12 2.5 9.2 4.3 7.1 7.2 6.6 11.5L6 21Z"/><path d="M12 9v7M9.5 12.5h5M6.4 17.5h11.2"/>',
+    taart: '<path d="M4 21h16M5 21v-6.5a1.5 1.5 0 0 1 1.5-1.5h11a1.5 1.5 0 0 1 1.5 1.5V21"/><path d="M5 16.5c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0"/><path d="M8 13v-3M12 13v-3M16 13v-3"/><path d="M8 7.5c-.8-.9 0-2 0-2s.8 1.1 0 2ZM12 7.5c-.8-.9 0-2 0-2s.8 1.1 0 2ZM16 7.5c-.8-.9 0-2 0-2s.8 1.1 0 2Z"/>',
     boom: '<path d="M12 1.8l.9 1.8 2 .3-1.45 1.4.35 2L12 6.35l-1.8.95.35-2L9.1 3.9l2-.3.9-1.8Z"/><path d="M12 7.5 7 12.5h3L5.5 17h4L4 21h16l-5.5-4h4L14 12.5h3L12 7.5Z"/>',
   };
   function aftellen() {
