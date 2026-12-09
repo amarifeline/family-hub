@@ -233,7 +233,7 @@
     try {
       const [r, v] = await Promise.all([hubDb.rpc('pakjes', {}), hubDb.db.doc('pakjes/verborgen').get()]);
       const weg = (v.exists && v.data().ids) || {};
-      tellers.pakjes = r.pakjes.filter((p) => !weg[p.id]).length;
+      tellers.pakjes = r.pakjes.filter((p) => !(p.sleutels && p.sleutels.length ? p.sleutels : [p.id]).some((k) => weg[k])).length;
       toonTellers();
     } catch (e) { /* Gmail nog niet gekoppeld of geen verbinding: geen bolletje */ }
   }

@@ -135,7 +135,9 @@
   }
   function bewaar(d) { try { localStorage.setItem(CACHE, JSON.stringify(d)); } catch (e) { /* geen opslag */ } }
 
-  function zichtbaar() { return data ? data.pakjes.filter((p) => !verborgen[p.id]) : []; }
+  // Een pakje kan onder meerdere namen bekend zijn (rij, bestelnummer, trackingcode): afgevinkt is afgevinkt, onder welke naam ook.
+  const sleutels = (p) => (p.sleutels && p.sleutels.length ? p.sleutels : [p.id]);
+  function zichtbaar() { return data ? data.pakjes.filter((p) => !sleutels(p).some((k) => verborgen[k])) : []; }
 
   function wanneer(p) {
     if (p.status === 'klaar') {
@@ -211,9 +213,9 @@
     catch (e) { melding('Niet bewaard: ' + (e.message || 'geen verbinding')); }
   }
   function verberg(p) {
-    const id = p.id;
-    verborgen[id] = vandaag(); teken(); bewaarVerborgen();
-    melding((p.status === 'klaar' ? 'Opgehaald: ' : 'Ontvangen: ') + (p.wat || p.winkel) + '.', () => { delete verborgen[id]; teken(); bewaarVerborgen(); });
+    const ks = sleutels(p);
+    ks.forEach((k) => { verborgen[k] = vandaag(); }); teken(); bewaarVerborgen();
+    melding((p.status === 'klaar' ? 'Opgehaald: ' : 'Ontvangen: ') + (p.wat || p.winkel) + '.', () => { ks.forEach((k) => { delete verborgen[k]; }); teken(); bewaarVerborgen(); });
   }
 
   function toonVolgen(p) {
