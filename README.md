@@ -10,6 +10,9 @@ spaardoelen/        spaardoelen met spaarvarken (collectie spaardoelen), in de m
 cadeaubonnen/       cadeaubonnen met waarde en vervaldatum (collectie cadeaubonnen), in de map Geld
 pakjes/             bestellingen die we nog verwachten, uit Gmail (met QR-code om te volgen)
 taken/              taken per persoon (eenmalig of herhalend, met deadline), sterren en beloningen voor de kinderen
+medisch/            infofiche per persoon (bloedgroep, medicatie, allergieën, gewicht, huisarts),
+                    achter een pincode. Apps Script: Medisch.gs. Niets wordt op het toestel bewaard,
+                    behalve de pincode als je "Onthoud op dit toestel" aanvinkt (enkel op je eigen gsm).
 instellingen/       verbinding en sleutel nakijken, opslag testen
 kids/               kidsversie voor de iPads van Mila en Finn: eigen taken afvinken (wij keuren goed),
                     sterrenpot met beloningen aanvragen, fruit van vandaag, aftellen. Eigen sleutel per kind

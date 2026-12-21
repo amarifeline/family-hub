@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Medisch</title>
+<link rel="stylesheet" href="../shared/huisstijl.css">
+<style>
+  body { padding: var(--gutter); display: flex; flex-direction: column; min-height: 100vh; gap: 22px; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
+  [hidden] { display: none !important; }
+  .balk { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .titel { flex: 1; min-width: 180px; }
+  .titel h1 { font-family: var(--script); font-weight: normal; font-size: clamp(48px, 6vw, 76px); margin: 0; line-height: 1; }
+  .titel .label { margin-top: 18px; }
+  .melding { font-family: var(--sans); font-size: 14px; text-align: center; min-height: 20px; color: var(--zacht); }
+  .melding.fout { color: #A5604F; }
+  .noot { font-family: var(--serif); font-size: 16px; color: var(--zacht); text-align: center; margin: 0; }
+
+  /* Slot met pincode */
+  #slot { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; }
+  #slot h2 { font-family: var(--serif); font-weight: normal; font-size: clamp(26px, 2.6vw, 34px); margin: 0; }
+  .slotje { width: 54px; height: 54px; stroke: var(--navy); fill: none; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+  .bolletjes { display: flex; gap: 16px; height: 22px; align-items: center; }
+  .bolletjes i { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--navy); display: block; }
+  .bolletjes i.vol { background: var(--navy); }
+  .toetsen { display: grid; grid-template-columns: repeat(3, 78px); gap: 12px; }
+  .toetsen button { font-family: var(--sans); font-size: 28px; font-weight: 300; color: var(--navy); background: var(--wit); border: 1px solid var(--lijn); border-radius: 50%; width: 78px; height: 78px; cursor: pointer; }
+  .toetsen button:active { background: var(--beige); }
+  .toetsen button.tekst { font-size: 14px; border: 0; background: none; }
+  .onthoud { font-family: var(--sans); font-size: 15px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .onthoud input { width: 22px; height: 22px; accent-color: var(--navy); }
+  .schud { animation: schud .35s; }
+  @keyframes schud { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+  /* Overzicht: een kaart per persoon */
+  #kaarten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px; }
+  .kaart { background: var(--wit); border: 1px solid var(--lijn); border-radius: var(--radius); padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; text-align: left; cursor: pointer; color: inherit; font: inherit; border-top: 8px solid var(--kleur); }
+  .kaart:active { background: var(--room); }
+  .kop { display: flex; align-items: center; gap: 14px; }
+  .foto { flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--kleur); color: var(--opkleur); display: grid; place-items: center; font-family: var(--script); font-size: 30px; background-size: cover; background-position: center; }
+  .naam { font-family: var(--script); font-size: 38px; line-height: 1; }
+  .sub { font-family: var(--sans); font-size: 14px; color: var(--zacht); margin-top: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font-family: var(--sans); font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--navy); background: var(--room); border-radius: 999px; padding: 6px 12px; }
+  .chip.let { background: #A5604F; color: var(--wit); }
+  .medlijst { font-family: var(--sans); font-size: 15px; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .medlijst small { color: var(--zacht); }
+  .leegtekst { font-family: var(--serif); font-size: 17px; color: var(--zacht); }
+
+  /* Vensters */
+  dialog { border: 0; border-radius: var(--radius); padding: 28px; background: var(--wit); color: var(--navy); width: min(620px, 94vw); max-height: 94vh; }
+  dialog::backdrop { background: rgba(44, 62, 82, .35); }
+  dialog h2 { font-family: var(--serif); font-weight: normal; font-size: 30px; margin: 0 0 6px; }
+  .rijen { margin: 18px 0 0; display: grid; gap: 10px; }
+  .rij { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--lijn); padding-bottom: 10px; font-family: var(--sans); font-size: 16px; }
+  .rij .label { flex: none; padding-top: 3px; }
+  .rij .waarde { text-align: right; overflow-wrap: anywhere; white-space: pre-line; -webkit-user-select: text; user-select: text; }
+  .rij a { color: var(--navy); }
+  .acties { display: flex; justify-content: space-between; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+  .acties div { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .veld { margin-bottom: 16px; }
+  .veld .label { display: block; margin-bottom: 8px; }
+  .veld input, .veld select, .veld textarea { font-family: var(--sans); font-size: 17px; color: var(--navy); width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid var(--beige); border-radius: 12px; background: var(--wit); }
+  .veld textarea { padding: 12px 14px; min-height: 84px; resize: vertical; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hint { font-family: var(--sans); font-size: 13px; color: var(--zacht); margin-top: 6px; }
+  fieldset { border: 1px solid var(--lijn); border-radius: 14px; padding: 14px; margin: 0 0 16px; }
+  legend { padding: 0 6px; }
+  .med { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--lijn); }
+  .med:last-of-type { border-bottom: 0; }
+  .med input { font-family: var(--sans); font-size: 16px; color: var(--navy); min-height: 46px; padding: 0 12px; border: 1px solid var(--beige); border-radius: 10px; background: var(--wit); width: 100%; }
+  .med .weg { grid-column: 1 / -1; justify-self: end; font-family: var(--sans); font-size: 13px; color: #A5604F; background: none; border: 0; cursor: pointer; padding: 4px; }
+
+  /* Scherm voor de apotheker of dokter */
+  #toon { position: fixed; inset: 0; background: var(--wit); z-index: 10; overflow: auto; padding: clamp(20px, 5vw, 56px); display: flex; flex-direction: column; gap: 22px; -webkit-user-select: text; user-select: text; }
+  #toon .tnaam { font-family: var(--serif); font-size: clamp(34px, 6vw, 56px); line-height: 1.05; }
+  #toon .tsub { font-family: var(--sans); font-size: clamp(16px, 2.4vw, 22px); color: var(--zacht); margin-top: 6px; }
+  #toon h3 { font-family: var(--sans); font-size: 14px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--zacht); margin: 0 0 10px; }
+  #toon ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+  #toon li { font-family: var(--sans); font-size: clamp(22px, 3.6vw, 32px); line-height: 1.2; border-left: 5px solid var(--navy); padding-left: 14px; }
+  #toon li small { display: block; font-size: .62em; color: var(--zacht); margin-top: 2px; }
+  #toon .groottekst { font-family: var(--sans); font-size: clamp(22px, 3.6vw, 32px); line-height: 1.25; white-space: pre-line; }
+  #toon .let li { border-color: #A5604F; }
+  #toon .sluit { align-self: flex-start; }
+</style>
+</head>
+<body data-home="../" data-terug="3">
+  <div class="balk">
+    <a class="knop" href="../">Terug</a>
+    <div class="titel">
+      <h1>Medisch</h1>
+      <div class="label" id="sub">Infofiche per persoon</div>
+    </div>
+    <button class="knop" id="vergrendel" hidden>Vergrendelen</button>
+  </div>
+
+  <!-- Slot -->
+  <section id="slot">
+    <svg class="slotje" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2"/></svg>
+    <h2 id="slotTitel">Pincode</h2>
+    <div class="bolletjes" id="bolletjes"></div>
+    <div class="toetsen" id="toetsen"></div>
+    <label class="onthoud"><input type="checkbox" id="onthoud"> Onthoud op dit toestel</label>
+    <div class="hint" id="slotHint" style="max-width:420px">Vink dit enkel aan op je eigen gsm, niet op het keukenscherm.</div>
+  </section>
+
+  <!-- Overzicht -->
+  <main id="inhoud" hidden>
+    <div id="kaarten"></div>
+  </main>
+  <div class="melding" id="melding"></div>
+  <p class="noot" id="voet" hidden>
+    Tik op een persoon voor de hele fiche. In de apotheek: "Toon aan apotheker".<br>
+    <button class="knop" id="pinWijzig" style="margin-top:14px">Pincode wijzigen</button>
+  </p>
+
+  <!-- Eén fiche bekijken -->
+  <dialog id="zien">
+    <h2 id="zNaam"></h2>
+    <div class="label" id="zSub"></div>
+    <div class="rijen" id="zRijen"></div>
+    <div class="acties">
+      <button class="knop" id="zAanpassen">Aanpassen</button>
+      <div><button class="knop" id="zSluit">Sluiten</button><button class="knop vol" id="zToon">Toon aan apotheker</button></div>
+    </div>
+  </dialog>
+
+  <!-- Fiche aanpassen -->
+  <dialog id="dlg">
+    <form id="form">
+      <h2 id="fKop"></h2>
+      <div class="hint" style="margin-bottom:18px">Alles mag leeg blijven.</div>
+      <div class="duo">
+        <div class="veld"><label class="label" for="fGeboorte">Geboortedatum</label><input id="fGeboorte" type="date"></div>
+        <div class="veld"><label class="label" for="fBloed">Bloedgroep</label>
+          <select id="fBloed"><option value="">Onbekend</option><option>O+</option><option>O−</option><option>A+</option><option>A−</option><option>B+</option><option>B−</option><option>AB+</option><option>AB−</option></select></div>
+      </div>
+      <div class="duo">
+        <div class="veld"><label class="label" for="fLengte">Lengte (cm)</label><input id="fLengte" inputmode="decimal" maxlength="6" autocomplete="off"></div>
+        <div class="veld"><label class="label" for="fGewicht">Gewicht (kg)</label><input id="fGewicht" inputmode="decimal" maxlength="6" autocomplete="off"></div>
+      </div>
+      <div class="veld"><label class="label" for="fGemeten">Gemeten op</label><input id="fGemeten" type="date">
+        <div class="hint">Bij kinderen hangt de dosis van siroop vaak af van het gewicht.</div></div>
+
+      <fieldset>
+        <legend class="label">Medicatie</legend>
+        <div id="fMeds"></div>
+        <button type="button" class="knop" id="fMedPlus" style="margin-top:10px">+ Medicatie</button>
+      </fieldset>
+
+      <div class="veld"><label class="label" for="fAllergie">Allergieën en intoleranties</label><textarea id="fAllergie" maxlength="600" placeholder="bv. penicilline, noten"></textarea></div>
+      <div class="veld"><label class="label" for="fAandoening">Aandoeningen</label><textarea id="fAandoening" maxlength="600" placeholder="bv. astma"></textarea></div>
+      <div class="duo">
+        <div class="veld"><label class="label" for="fArts">Huisarts</label><input id="fArts" maxlength="80" autocomplete="off"></div>
+        <div class="veld"><label class="label" for="fArtsTel">Tel. huisarts</label><input id="fArtsTel" type="tel" maxlength="30" autocomplete="off"></div>
+      </div>
+      <div class="duo">
+        <div class="veld"><label class="label" for="fNood">Noodcontact</label><input id="fNood" maxlength="80" autocomplete="off"></div>
+        <div class="veld"><label class="label" for="fNoodTel">Tel. noodcontact</label><input id="fNoodTel" type="tel" maxlength="30" autocomplete="off"></div>
+      </div>
+      <div class="veld"><label class="label" for="fApotheek">Vaste apotheek</label><input id="fApotheek" maxlength="80" autocomplete="off"></div>
+      <div class="veld"><label class="label" for="fNotities">Andere notities</label><textarea id="fNotities" maxlength="1200"></textarea></div>
+      <div class="acties">
+        <span></span>
+        <div><button type="button" class="knop" id="fAnnuleer">Annuleren</button><button type="submit" class="knop vol" id="fOpslaan">Opslaan</button></div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Volledig scherm voor de apotheker -->
+  <section id="toon" hidden></section>
+
+<script src="../shared/config.js"></script>
+<script src="../shared/hub-db.js"></script>
+<script src="../shared/kiosk.js"></script>
+<script>
+(function () {
+  'use strict';
+  const PERSONEN = [
+    { id: 'feline', naam: 'Féline', kleur: '#B29B89', op: '#FFFFFF' },
+    { id: 'aaron', naam: 'Aaron', kleur: '#2B5374', op: '#FFFFFF' },
+    { id: 'mila', naam: 'Mila', kleur: '#FFD5DC', op: '#2C3E52' },
+    { id: 'finn', naam: 'Finn', kleur: '#C7E6FD', op: '#2C3E52' },
+  ];
+  const PIN_KEY = 'hub.medisch.pin';
+  const SLOT_NA = 2 * 60000; // zonder onthouden pincode: na 2 minuten niets doen weer op slot
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ok */ } },
+    del(k) { try { localStorage.removeItem(k); } catch (e) { /* ok */ } },
+  };
+
+  /* ---------- verbinding (proefmodus: alles in deze browser) ---------- */
+  const proef = window.hubDb.mode === 'proef';
+  async function rpc(op, args) {
+    if (!proef) return window.hubDb.rpc(op, args || {});
+    const s = JSON.parse(store.get('hub.proef.medisch') || '{"pin":"","fiches":{}}');
+    const check = () => { if (args.pin !== s.pin) throw { code: 'permission_denied', message: 'Foute pincode' }; };
+    if (op === 'medischStatus') return { pinIngesteld: !!s.pin, geblokkeerdTot: 0 };
+    if (op === 'medischPin') { if (s.pin && args.oud !== s.pin) throw { code: 'permission_denied', message: 'Foute pincode' }; s.pin = args.nieuw; }
+    if (op === 'medisch') { check(); return { fiches: s.fiches }; }
+    if (op === 'medischOpslaan') { check(); s.fiches[args.wie] = Object.assign({}, args.data, { bijgewerkt: new Date().toISOString().slice(0, 10) }); }
+    store.set('hub.proef.medisch', JSON.stringify(s));
+    return op === 'medischOpslaan' ? { fiche: s.fiches[args.wie] } : true;
+  }
+
+  function melding(t, fout) { const m = $('melding'); m.textContent = t || ''; m.classList.toggle('fout', !!fout); }
+
+  /* ---------- toestand ---------- */
+  let pin = '';          // enkel in het geheugen zolang de app open is
+  let fiches = null;     // idem: niets wordt op het toestel bewaard
+  let invoer = '';
+  let modus = 'open';    // open | nieuw1 | nieuw2 | oud | wijzig1 | wijzig2
+  let eersteNieuwe = '';
+  let oudePin = '';
+
+  /* ---------- slot ---------- */
+  function slotTitel() {
+    const t = { open: 'Pincode', nieuw1: 'Kies een pincode (4 tot 8 cijfers)', nieuw2: 'Nog eens dezelfde pincode',
+      oud: 'Huidige pincode', wijzig1: 'Nieuwe pincode', wijzig2: 'Nog eens de nieuwe pincode' }[modus];
+    $('slotTitel').textContent = t;
+    $('onthoud').parentElement.hidden = modus !== 'open' && modus !== 'nieuw2' && modus !== 'wijzig2';
+    $('slotHint').hidden = $('onthoud').parentElement.hidden;
+  }
+  function bolletjes() {
+    const n = Math.max(4, invoer.length);
+    $('bolletjes').innerHTML = '';
+    for (let i = 0; i < n; i++) { const b = document.createElement('i'); if (i < invoer.length) b.className = 'vol'; $('bolletjes').appendChild(b); }
+  }
+  function schud() { const b = $('bolletjes'); b.classList.remove('schud'); void b.offsetWidth; b.classList.add('schud'); }
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'wis', '0', 'ok'].forEach((k) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = k === 'wis' ? 'Wissen' : k === 'ok' ? 'OK' : k;
+    if (k === 'wis' || k === 'ok') b.className = 'tekst';
+    b.addEventListener('click', () => toets(k));
+    $('toetsen').appendChild(b);
+  });
+  document.addEventListener('keydown', (e) => {
+    if ($('slot').hidden) return;
+    if (/^\d$/.test(e.key)) toets(e.key);
+    else if (e.key === 'Backspace') toets('wis');
+    else if (e.key === 'Enter') toets('ok');
+  });
+  function toets(k) {
+    melding('');
+    if (k === 'wis') invoer = invoer.slice(0, -1);
+    else if (k === 'ok') { if (invoer.length >= 4) bevestig(); else schud(); }
+    else if (invoer.length < 8) invoer += k;
+    bolletjes();
+    // Gewoon openen: meteen proberen zodra er 4 cijfers zijn is niet veilig (pincode kan langer zijn), dus OK nodig.
+  }
+
+  async function bevestig() {
+    const p = invoer; invoer = ''; bolletjes();
+    try {
+      if (modus === 'open') return await openen(p);
+      if (modus === 'nieuw1' || modus === 'wijzig1') { eersteNieuwe = p; modus = modus === 'nieuw1' ? 'nieuw2' : 'wijzig2'; return slotTitel(); }
+      if (modus === 'nieuw2' || modus === 'wijzig2') {
+        if (p !== eersteNieuwe) { schud(); melding('De twee pincodes zijn niet gelijk. Begin opnieuw.', true); modus = modus === 'nieuw2' ? 'nieuw1' : 'wijzig1'; return slotTitel(); }
+        melding('Even geduld…');
+        await rpc('medischPin', { oud: oudePin, nieuw: p });
+        oudePin = '';
+        modus = 'open';
+        return await openen(p);
+      }
+      if (modus === 'oud') { oudePin = p; modus = 'wijzig1'; return slotTitel(); }
+    } catch (e) {
+      schud();
+      if (modus.startsWith('nieuw')) { modus = 'nieuw1'; slotTitel(); }
+      else if (modus !== 'open') { modus = 'oud'; oudePin = ''; slotTitel(); }
+      melding((e && e.message) || 'Er ging iets mis', true);
+    }
+  }
+
+  async function openen(p) {
+    melding('Even geduld…');
+    try {
+      const res = await rpc('medisch', { pin: p });
+      pin = p;
+      fiches = res.fiches || {};
+      if ($('onthoud').checked) store.set(PIN_KEY, p);
+      melding('');
+      toonInhoud();
+    } catch (e) {
+      store.del(PIN_KEY);
+      schud();
+      melding(e && e.code === 'not_granted' ? 'Dit toestel heeft de hubsleutel niet. Open eerst de hub met ?k=…' : (e && e.message) || 'Er ging iets mis', true);
+    }
+  }
+
+  function vergrendel() {
+    pin = ''; fiches = null; invoer = '';
+    store.del(PIN_KEY);
+    $('onthoud').checked = false;
+    ['zien', 'dlg'].forEach((id) => { if ($(id).open) $(id).close(); });
+    $('toon').hidden = true;
+    $('kaarten').innerHTML = '';
+    $('inhoud').hidden = true; $('voet').hidden = true; $('vergrendel').hidden = true;
+    $('slot').hidden = false;
+    modus = 'open'; slotTitel(); bolletjes();
+  }
+  $('vergrendel').addEventListener('click', vergrendel);
+  $('pinWijzig').addEventListener('click', () => {
+    pin = ''; fiches = null;
+    $('inhoud').hidden = true; $('voet').hidden = true; $('vergrendel').hidden = true; $('slot').hidden = false;
+    modus = 'oud'; slotTitel(); bolletjes();
+  });
+
+  // Zonder onthouden pincode: na een tijdje niets doen, of als de app naar de achtergrond gaat, weer op slot.
+  let slotTimer;
+  const opnieuw = () => { clearTimeout(slotTimer); if (pin && !store.get(PIN_KEY)) slotTimer = setTimeout(vergrendel, SLOT_NA); };
+  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, opnieuw, { passive: true }));
+  document.addEventListener('visibilitychange', () => { if (document.hidden && pin && !store.get(PIN_KEY)) vergrendel(); });
+
+  /* ---------- weergave ---------- */
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const datum = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? new Date(s + 'T12:00').toLocaleDateString('nl-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  function leeftijd(s) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return '';
+    const g = new Date(s + 'T12:00'), n = new Date();
+    let j = n.getFullYear() - g.getFullYear();
+    if (n.getMonth() < g.getMonth() || (n.getMonth() === g.getMonth() && n.getDate() < g.getDate())) j--;
+    if (j >= 2) return j + ' jaar';
+    const m = (n.getFullYear() - g.getFullYear()) * 12 + n.getMonth() - g.getMonth() - (n.getDate() < g.getDate() ? 1 : 0);
+    return m + ' maanden';
+  }
+  let FOTOS = {};
+  try { FOTOS = JSON.parse(store.get('hub.personen') || '{}'); } catch (e) { FOTOS = {}; }
+
+  function toonInhoud() {
+    $('slot').hidden = true;
+    $('inhoud').hidden = false; $('voet').hidden = false; $('vergrendel').hidden = false;
+    opnieuw();
+    const host = $('kaarten');
+    host.innerHTML = '';
+    PERSONEN.forEach((p) => {
+      const f = fiches[p.id] || {};
+      const meds = f.medicatie || [];
+      const el = document.createElement('button');
+      el.className = 'kaart';
+      el.style.setProperty('--kleur', p.kleur);
+      el.style.setProperty('--opkleur', p.op);
+      const sub = [leeftijd(f.geboortedatum), f.lengte && f.lengte + ' cm', f.gewicht && f.gewicht + ' kg'].filter(Boolean).join(' · ');
+      el.innerHTML =
+        '<div class="kop"><div class="foto"></div><div><div class="naam"></div><div class="sub"></div></div></div>' +
+        '<div class="chips"></div>' +
+        (meds.length ? '<ul class="medlijst"></ul>' : '<div class="leegtekst">Geen vaste medicatie ingevuld</div>');
+      const foto = el.querySelector('.foto');
+      if (FOTOS[p.id]) foto.style.backgroundImage = 'url("' + FOTOS[p.id] + '")'; else foto.textContent = p.naam[0];
+      el.querySelector('.naam').textContent = p.naam;
+      el.querySelector('.sub').textContent = sub || 'Nog niet ingevuld';
+      const chips = el.querySelector('.chips');
+      if (f.bloedgroep) { const c = document.createElement('span'); c.className = 'chip'; c.textContent = 'Bloedgroep ' + f.bloedgroep; chips.appendChild(c); }
+      if (f.allergieen) { const c = document.createElement('span'); c.className = 'chip let'; c.textContent = 'Allergie'; chips.appendChild(c); }
+      if (!chips.children.length) chips.remove();
+      if (meds.length) {
+        const ul = el.querySelector('.medlijst');
+        meds.slice(0, 4).forEach((m) => { const li = document.createElement('li'); li.innerHTML = esc(m.naam) + (m.dosis ? ' <small>' + esc(m.dosis) + '</small>' : ''); ul.appendChild(li); });
+        if (meds.length > 4) { const li = document.createElement('li'); li.innerHTML = '<small>en nog ' + (meds.length - 4) + '</small>'; ul.appendChild(li); }
+      }
+      el.addEventListener('click', () => zien(p));
+      host.appendChild(el);
+    });
+  }
+
+  let huidig = null;
+  function zien(p) {
+    huidig = p;
+    const f = fiches[p.id] || {};
+    $('zNaam').textContent = p.naam;
+    $('zSub').textContent = f.bijgewerkt ? 'Bijgewerkt op ' + datum(f.bijgewerkt) : 'Nog niet ingevuld';
+    const tel = (t) => (t ? '<a href="tel:' + esc(t.replace(/[^\d+]/g, '')) + '">' + esc(t) + '</a>' : '');
+    const medTekst = (f.medicatie || []).map((m) => [m.naam, m.dosis, m.wanneer, m.waarvoor && '(' + m.waarvoor + ')'].filter(Boolean).join(' · ')).join('\n');
+    const rijen = [
+      ['Geboortedatum', esc([datum(f.geboortedatum), leeftijd(f.geboortedatum) && '(' + leeftijd(f.geboortedatum) + ')'].filter(Boolean).join(' '))],
+      ['Bloedgroep', esc(f.bloedgroep)],
+      ['Lengte', esc(f.lengte && f.lengte + ' cm')],
+      ['Gewicht', esc(f.gewicht && f.gewicht + ' kg' + (f.gemeten ? ' (' + datum(f.gemeten) + ')' : ''))],
+      ['Medicatie', esc(medTekst) || 'Geen'],
+      ['Allergieën', esc(f.allergieen) || 'Geen gekend'],
+      ['Aandoeningen', esc(f.aandoeningen)],
+      ['Huisarts', [esc(f.huisarts), tel(f.huisartsTel)].filter(Boolean).join('<br>')],
+      ['Noodcontact', [esc(f.noodcontact), tel(f.noodTel)].filter(Boolean).join('<br>')],
+      ['Apotheek', esc(f.apotheek)],
+      ['Notities', esc(f.notities)],
+    ].filter((r) => r[1]);
+    $('zRijen').innerHTML = rijen.map((r) => '<div class="rij"><span class="label">' + r[0] + '</span><span class="waarde">' + r[1] + '</span></div>').join('');
+    $('zien').showModal();
+  }
+  $('zSluit').addEventListener('click', () => $('zien').close());
+  $('zAanpassen').addEventListener('click', () => { $('zien').close(); aanpassen(huidig); });
+  $('zToon').addEventListener('click', () => { $('zien').close(); toon(huidig); });
+
+  /* ---------- scherm voor de apotheker ---------- */
+  function toon(p) {
+    const f = fiches[p.id] || {};
+    const meds = f.medicatie || [];
+    const h = $('toon');
+    const sub = [f.geboortedatum && 'Geboren ' + datum(f.geboortedatum) + ' (' + leeftijd(f.geboortedatum) + ')', f.gewicht && f.gewicht + ' kg', f.lengte && f.lengte + ' cm'].filter(Boolean).join(' · ');
+    h.innerHTML =
+      '<button class="knop sluit">Sluiten</button>' +
+      '<div><div class="tnaam">' + esc(p.naam) + '</div>' + (sub ? '<div class="tsub">' + esc(sub) + '</div>' : '') + '</div>' +
+      '<div><h3>Medicatie</h3>' + (meds.length
+        ? '<ul>' + meds.map((m) => '<li>' + esc(m.naam) + ((m.dosis || m.wanneer) ? '<small>' + esc([m.dosis, m.wanneer].filter(Boolean).join(' · ')) + '</small>' : '') + '</li>').join('') + '</ul>'
+        : '<div class="groottekst">Neemt geen vaste medicatie</div>') + '</div>' +
+      '<div class="let"><h3>Allergieën</h3>' + (f.allergieen ? '<ul><li>' + esc(f.allergieen) + '</li></ul>' : '<div class="groottekst">Geen gekend</div>') + '</div>' +
+      (f.aandoeningen ? '<div><h3>Aandoeningen</h3><div class="groottekst">' + esc(f.aandoeningen) + '</div></div>' : '');
+    h.querySelector('.sluit').addEventListener('click', () => { h.hidden = true; });
+    h.hidden = false;
+    h.scrollTop = 0;
+  }
+
+  /* ---------- aanpassen ---------- */
+  function medRij(m) {
+    m = m || {};
+    const d = document.createElement('div');
+    d.className = 'med';
+    d.innerHTML = '<input data-k="naam" maxlength="80" placeholder="Naam (bv. Dafalgan)" autocomplete="off">' +
+      '<input data-k="dosis" maxlength="60" placeholder="Dosis (bv. 500 mg)" autocomplete="off">' +
+      '<input data-k="wanneer" maxlength="80" placeholder="Wanneer (bv. 1× per dag)" autocomplete="off">' +
+      '<input data-k="waarvoor" maxlength="80" placeholder="Waarvoor (mag leeg)" autocomplete="off">' +
+      '<button type="button" class="weg">Verwijderen</button>';
+    d.querySelectorAll('input').forEach((i) => { i.value = m[i.dataset.k] || ''; });
+    d.querySelector('.weg').addEventListener('click', () => d.remove());
+    $('fMeds').appendChild(d);
+    return d;
+  }
+  $('fMedPlus').addEventListener('click', () => medRij().querySelector('input').focus());
+
+  const VELDEN = { fGeboorte: 'geboortedatum', fBloed: 'bloedgroep', fLengte: 'lengte', fGewicht: 'gewicht', fGemeten: 'gemeten',
+    fAllergie: 'allergieen', fAandoening: 'aandoeningen', fArts: 'huisarts', fArtsTel: 'huisartsTel', fNood: 'noodcontact',
+    fNoodTel: 'noodTel', fApotheek: 'apotheek', fNotities: 'notities' };
+  function aanpassen(p) {
+    huidig = p;
+    const f = fiches[p.id] || {};
+    $('fKop').textContent = 'Fiche van ' + p.naam;
+    Object.keys(VELDEN).forEach((id) => { $(id).value = f[VELDEN[id]] || ''; });
+    $('fMeds').innerHTML = '';
+    (f.medicatie || []).forEach(medRij);
+    $('dlg').showModal();
+  }
+  $('fAnnuleer').addEventListener('click', () => $('dlg').close());
+  $('fGewicht').addEventListener('change', () => { if (!$('fGemeten').value) $('fGemeten').value = new Date().toISOString().slice(0, 10); });
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = {};
+    Object.keys(VELDEN).forEach((id) => { data[VELDEN[id]] = $(id).value.trim(); });
+    data.lengte = data.lengte.replace('.', ',');
+    data.gewicht = data.gewicht.replace('.', ',');
+    data.medicatie = [...$('fMeds').querySelectorAll('.med')].map((d) => {
+      const m = {}; d.querySelectorAll('input').forEach((i) => { m[i.dataset.k] = i.value.trim(); }); return m;
+    }).filter((m) => m.naam);
+    $('fOpslaan').disabled = true;
+    try {
+      const res = await rpc('medischOpslaan', { pin, wie: huidig.id, data });
+      fiches[huidig.id] = res.fiche;
+      $('dlg').close();
+      toonInhoud();
+      melding('Fiche van ' + huidig.naam + ' bewaard.');
+    } catch (err) {
+      melding('Niet bewaard: ' + ((err && err.message) || 'er ging iets mis'), true);
+    } finally {
+      $('fOpslaan').disabled = false;
+    }
+  });
+
+  /* ---------- start ---------- */
+  bolletjes();
+  (async function start() {
+    const onthouden = store.get(PIN_KEY);
+    if (onthouden) { $('onthoud').checked = true; slotTitel(); return openen(onthouden); }
+    try {
+      const st = await rpc('medischStatus', {});
+      modus = st.pinIngesteld ? 'open' : 'nieuw1';
+      if (st.geblokkeerdTot) melding('Te veel foute pogingen. Probeer opnieuw om ' + new Date(st.geblokkeerdTot).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' }) + '.', true);
+    } catch (e) {
+      melding(e && e.code === 'not_granted' ? 'Dit toestel heeft de hubsleutel niet. Open eerst de hub met ?k=…' : 'Geen verbinding met de server.', true);
+    }
+    slotTitel();
+  })();
+})();
+</script>
+</body>
+</html>
