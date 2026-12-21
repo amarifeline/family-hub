@@ -49,6 +49,15 @@
   .medlijst small { color: var(--zacht); }
   .leegtekst { font-family: var(--serif); font-size: 17px; color: var(--zacht); }
 
+  /* Huisarts van het gezin */
+  .huisarts { display: flex; align-items: center; gap: 16px; background: var(--wit); border: 1px solid var(--lijn); border-radius: var(--radius); padding: 16px 22px; margin-bottom: 18px; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+  .huisarts:active { background: var(--room); }
+  .huisarts svg { flex: none; width: 34px; height: 34px; stroke: var(--navy); fill: none; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+  .huisarts .wie { flex: 1; min-width: 0; }
+  .huisarts .hnaam { font-family: var(--serif); font-size: 22px; }
+  .huisarts .hsub { font-family: var(--sans); font-size: 14px; color: var(--zacht); margin-top: 2px; }
+  .huisarts a.bel { flex: none; }
+
   /* Vensters */
   dialog { border: 0; border-radius: var(--radius); padding: 28px; background: var(--wit); color: var(--navy); width: min(620px, 94vw); max-height: 94vh; }
   dialog::backdrop { background: rgba(44, 62, 82, .35); }
@@ -109,6 +118,11 @@
 
   <!-- Overzicht -->
   <main id="inhoud" hidden>
+    <div class="huisarts" id="huisarts" role="button" tabindex="0">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="11" r="2"/></svg>
+      <div class="wie"><div class="label">Huisarts</div><div class="hnaam" id="hNaam"></div><div class="hsub" id="hSub"></div></div>
+      <a class="knop vol bel" id="hBel" hidden>Bellen</a>
+    </div>
     <div id="kaarten"></div>
   </main>
   <div class="melding" id="melding"></div>
@@ -154,10 +168,6 @@
       <div class="veld"><label class="label" for="fAllergie">Allergieën en intoleranties</label><textarea id="fAllergie" maxlength="600" placeholder="bv. penicilline, noten"></textarea></div>
       <div class="veld"><label class="label" for="fAandoening">Aandoeningen</label><textarea id="fAandoening" maxlength="600" placeholder="bv. astma"></textarea></div>
       <div class="duo">
-        <div class="veld"><label class="label" for="fArts">Huisarts</label><input id="fArts" maxlength="80" autocomplete="off"></div>
-        <div class="veld"><label class="label" for="fArtsTel">Tel. huisarts</label><input id="fArtsTel" type="tel" maxlength="30" autocomplete="off"></div>
-      </div>
-      <div class="duo">
         <div class="veld"><label class="label" for="fNood">Noodcontact</label><input id="fNood" maxlength="80" autocomplete="off"></div>
         <div class="veld"><label class="label" for="fNoodTel">Tel. noodcontact</label><input id="fNoodTel" type="tel" maxlength="30" autocomplete="off"></div>
       </div>
@@ -167,6 +177,17 @@
         <span></span>
         <div><button type="button" class="knop" id="fAnnuleer">Annuleren</button><button type="submit" class="knop vol" id="fOpslaan">Opslaan</button></div>
       </div>
+    </form>
+  </dialog>
+
+  <!-- Huisarts van het gezin aanpassen -->
+  <dialog id="dlgGezin">
+    <form id="formGezin">
+      <h2>Huisarts</h2>
+      <div class="veld"><label class="label" for="gArts">Naam</label><input id="gArts" maxlength="80" autocomplete="off"></div>
+      <div class="veld"><label class="label" for="gPraktijk">Praktijk</label><input id="gPraktijk" maxlength="80" autocomplete="off"></div>
+      <div class="veld"><label class="label" for="gTel">Telefoon</label><input id="gTel" type="tel" maxlength="30" autocomplete="off"></div>
+      <div class="acties"><span></span><div><button type="button" class="knop" id="gAnnuleer">Annuleren</button><button type="submit" class="knop vol" id="gOpslaan">Opslaan</button></div></div>
     </form>
   </dialog>
 
@@ -202,7 +223,8 @@
     const check = () => { if (args.pin !== s.pin) throw { code: 'permission_denied', message: 'Foute pincode' }; };
     if (op === 'medischStatus') return { pinIngesteld: !!s.pin, geblokkeerdTot: 0 };
     if (op === 'medischPin') { if (s.pin && args.oud !== s.pin) throw { code: 'permission_denied', message: 'Foute pincode' }; s.pin = args.nieuw; }
-    if (op === 'medisch') { check(); return { fiches: s.fiches }; }
+    if (op === 'medisch') { check(); return { fiches: s.fiches, gezin: s.gezin || {} }; }
+    if (op === 'medischGezin') { check(); s.gezin = args.data; store.set('hub.proef.medisch', JSON.stringify(s)); return { gezin: s.gezin }; }
     if (op === 'medischOpslaan') { check(); s.fiches[args.wie] = Object.assign({}, args.data, { bijgewerkt: new Date().toISOString().slice(0, 10) }); }
     store.set('hub.proef.medisch', JSON.stringify(s));
     return op === 'medischOpslaan' ? { fiche: s.fiches[args.wie] } : true;
@@ -213,6 +235,7 @@
   /* ---------- toestand ---------- */
   let pin = '';          // enkel in het geheugen zolang de app open is
   let fiches = null;     // idem: niets wordt op het toestel bewaard
+  let gezin = {};
   let invoer = '';
   let modus = 'open';    // open | nieuw1 | nieuw2 | oud | wijzig1 | wijzig2
   let eersteNieuwe = '';
@@ -283,6 +306,7 @@
       const res = await rpc('medisch', { pin: p });
       pin = p;
       fiches = res.fiches || {};
+      gezin = res.gezin || {};
       if ($('onthoud').checked) store.set(PIN_KEY, p);
       melding('');
       toonInhoud();
@@ -294,10 +318,10 @@
   }
 
   function vergrendel() {
-    pin = ''; fiches = null; invoer = '';
+    pin = ''; fiches = null; gezin = {}; invoer = '';
     store.del(PIN_KEY);
     $('onthoud').checked = false;
-    ['zien', 'dlg'].forEach((id) => { if ($(id).open) $(id).close(); });
+    ['zien', 'dlg', 'dlgGezin'].forEach((id) => { if ($(id).open) $(id).close(); });
     $('toon').hidden = true;
     $('kaarten').innerHTML = '';
     $('inhoud').hidden = true; $('voet').hidden = true; $('vergrendel').hidden = true;
@@ -336,6 +360,10 @@
     $('slot').hidden = true;
     $('inhoud').hidden = false; $('voet').hidden = false; $('vergrendel').hidden = false;
     opnieuw();
+    $('hNaam').textContent = gezin.huisarts || 'Nog niet ingevuld';
+    $('hSub').textContent = [gezin.praktijk, gezin.huisartsTel].filter(Boolean).join(' · ');
+    $('hBel').hidden = !gezin.huisartsTel;
+    if (gezin.huisartsTel) $('hBel').href = 'tel:' + gezin.huisartsTel.replace(/[^\d+]/g, '');
     const host = $('kaarten');
     host.innerHTML = '';
     PERSONEN.forEach((p) => {
@@ -384,7 +412,6 @@
       ['Medicatie', esc(medTekst) || 'Geen'],
       ['Allergieën', esc(f.allergieen) || 'Geen gekend'],
       ['Aandoeningen', esc(f.aandoeningen)],
-      ['Huisarts', [esc(f.huisarts), tel(f.huisartsTel)].filter(Boolean).join('<br>')],
       ['Noodcontact', [esc(f.noodcontact), tel(f.noodTel)].filter(Boolean).join('<br>')],
       ['Apotheek', esc(f.apotheek)],
       ['Notities', esc(f.notities)],
@@ -433,7 +460,7 @@
   $('fMedPlus').addEventListener('click', () => medRij().querySelector('input').focus());
 
   const VELDEN = { fGeboorte: 'geboortedatum', fBloed: 'bloedgroep', fLengte: 'lengte', fGewicht: 'gewicht', fGemeten: 'gemeten',
-    fAllergie: 'allergieen', fAandoening: 'aandoeningen', fArts: 'huisarts', fArtsTel: 'huisartsTel', fNood: 'noodcontact',
+    fAllergie: 'allergieen', fAandoening: 'aandoeningen', fNood: 'noodcontact',
     fNoodTel: 'noodTel', fApotheek: 'apotheek', fNotities: 'notities' };
   function aanpassen(p) {
     huidig = p;
@@ -466,6 +493,29 @@
       melding('Niet bewaard: ' + ((err && err.message) || 'er ging iets mis'), true);
     } finally {
       $('fOpslaan').disabled = false;
+    }
+  });
+
+  /* ---------- huisarts van het gezin ---------- */
+  $('hBel').addEventListener('click', (e) => e.stopPropagation());
+  $('huisarts').addEventListener('click', () => {
+    $('gArts').value = gezin.huisarts || ''; $('gPraktijk').value = gezin.praktijk || ''; $('gTel').value = gezin.huisartsTel || '';
+    $('dlgGezin').showModal();
+  });
+  $('gAnnuleer').addEventListener('click', () => $('dlgGezin').close());
+  $('formGezin').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('gOpslaan').disabled = true;
+    try {
+      const res = await rpc('medischGezin', { pin, data: { huisarts: $('gArts').value.trim(), praktijk: $('gPraktijk').value.trim(), huisartsTel: $('gTel').value.trim() } });
+      gezin = res.gezin;
+      $('dlgGezin').close();
+      toonInhoud();
+      melding('Huisarts bewaard.');
+    } catch (err) {
+      melding('Niet bewaard: ' + ((err && err.message) || 'er ging iets mis'), true);
+    } finally {
+      $('gOpslaan').disabled = false;
     }
   });
 
