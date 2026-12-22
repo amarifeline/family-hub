@@ -15,6 +15,7 @@
  *   icoon: 'tanden' | ...       — prentje voor de kinderen,
  *   gedaan: { '<datum van de beurt>' of 'x' (eenmalig): { op: 'JJJJ-MM-DD', p: punten, wacht? } },
  *                                 wacht: true = afgevinkt op de kidsversie, nog niet goedgekeurd (telt nog geen sterren)
+ *   overslaan: { 'JJJJ-MM-DD': 'JJJJ-MM-DD' } — herhalend: die beurt valt weg (weggeveegd), de reeks blijft,
  *   weg: true                   — verwijderd, maar de verdiende sterren blijven tellen
  * }
  */
@@ -38,6 +39,7 @@
     if (!herhaalt(t)) return false;
     const start = t.start || s;
     if (s < start) return false;
+    if (t.overslaan && t.overslaan[s]) return false;
     switch (t.herhaal) {
       case 'dag': return true;
       case 'blok': {

@@ -42,7 +42,13 @@
   .sectie h3 { margin: 6px 16px 4px; font-family: var(--sans); font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--zacht); }
   .sectie.laat h3 { color: #A5604F; }
   .taak { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 12px; }
-  .taak + .taak { border-top: 1px solid var(--lijn); }
+  .veeg { position: relative; overflow: hidden; }
+  .veeg + .veeg { border-top: 1px solid var(--lijn); }
+  .veeg .achter { position: absolute; inset: 0; background: #C9A79C; color: var(--wit); display: flex; align-items: center; justify-content: flex-end; padding-right: 22px; font-family: var(--sans); font-size: 13px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; transition: background .15s; }
+  .veeg.klaar .achter { background: #A5604F; }
+  .veeg .taak { position: relative; background: var(--wit); touch-action: pan-y; transition: transform .2s ease; }
+  .veeg .taak.telaat { background: #F8ECE7; }
+  .ongedaan { margin-left: 12px; font: inherit; font-weight: 500; color: var(--navy); background: none; border: 0; border-bottom: 1px solid currentColor; padding: 2px 0; cursor: pointer; }
   .vink { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--beige); background: var(--wit); display: grid; place-items: center; cursor: pointer; padding: 0; }
   .vink svg { width: 24px; height: 24px; stroke: var(--wit); fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
   .taak.af .vink { background: #7A9A7E; border-color: #7A9A7E; }
@@ -148,7 +154,7 @@
   <div class="melding" id="melding" role="status"></div>
   <section class="keuren" id="keuren" hidden aria-label="Goed te keuren"></section>
   <main class="kolommen" id="kolommen"></main>
-  <p class="noot">Tik op het rondje om af te vinken (nog eens tikken zet het terug). Tik op een taak om ze aan te passen. Kinderen verdienen sterren; tik op hun sterrenpot om een beloning in te wisselen. Wat de kinderen zelf afvinken op hun iPad, komt eerst bij "Goed te keuren": de sterren tellen pas na ✓.</p>
+  <p class="noot">Tik op het rondje om af te vinken (nog eens tikken zet het terug). Tik op een taak om ze aan te passen. Veeg een taak naar links om ze te verwijderen; bij een herhalende taak valt dan alleen die ene keer weg. Kinderen verdienen sterren; tik op hun sterrenpot om een beloning in te wisselen. Wat de kinderen zelf afvinken op hun iPad, komt eerst bij "Goed te keuren": de sterren tellen pas na ✓.</p>
 
   <!-- Taak toevoegen of aanpassen -->
   <dialog id="dlg">
@@ -202,7 +208,7 @@
 <script src="../shared/config.js"></script>
 <script src="../shared/hub-db.js"></script>
 <script src="../shared/kiosk.js"></script>
-<script src="../shared/taken.js?v=4"></script>
+<script src="../shared/taken.js?v=5"></script>
 <script>
   // Collecties: taken/<id> (zie shared/taken.js), beloningen/<id> = { titel, prijs, voor: 'mila' | 'finn' | '' (allebei) },
   // inwissel/<id> = { wie, titel, prijs, op: 'JJJJ-MM-DD' }. Sterren = verdiend met taken − ingewisseld.
@@ -343,7 +349,89 @@
     tx.querySelector('.wanneer').innerHTML = (kind ? '<span class="sterren">' + '★'.repeat(Number(t.punten) || 1) + '</span>' : '') + (wacht ? 'afgevinkt op de iPad, wacht op goedkeuring' : wanneerTekst(i, ctx));
     tx.onclick = () => bewerk(t);
     el.appendChild(tx);
-    return el;
+    // Naar links vegen: eenmalig = verwijderen, herhalend = enkel deze beurt overslaan.
+    if (T.herhaalt(t) && !i.sleutel) return el;
+    const wrap = document.createElement('div'); wrap.className = 'veeg';
+    const achter = document.createElement('div'); achter.className = 'achter';
+    achter.textContent = T.herhaalt(t) ? (ctx === 'alles' ? 'Volgende keer overslaan' : 'Deze keer overslaan') : 'Verwijderen';
+    wrap.appendChild(achter); wrap.appendChild(el);
+    maakVeegbaar(wrap, el, () => veeg(i));
+    return wrap;
+  }
+
+  function maakVeegbaar(wrap, el, actie) {
+    let x0 = 0, y0 = 0, dx = 0, bezig = false, beslist = false, gesleept = false;
+    const drempel = () => Math.min(150, el.offsetWidth * 0.35);
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      x0 = e.clientX; y0 = e.clientY; dx = 0; bezig = true; beslist = false; gesleept = false;
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!bezig) return;
+      const ddx = e.clientX - x0, ddy = e.clientY - y0;
+      if (!beslist) {
+        if (Math.abs(ddx) < 10 && Math.abs(ddy) < 10) return;
+        beslist = true;
+        if (Math.abs(ddy) > Math.abs(ddx) || ddx > 0) { bezig = false; return; } // scrollen of naar rechts: niets doen
+        gesleept = true;
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        el.style.transition = 'none';
+      }
+      dx = Math.min(0, ddx);
+      el.style.transform = 'translateX(' + dx + 'px)';
+      wrap.classList.toggle('klaar', -dx > drempel());
+    });
+    const los = () => {
+      if (!bezig) return;
+      bezig = false;
+      if (!gesleept) return;
+      el.style.transition = '';
+      if (-dx > drempel()) { el.style.transform = 'translateX(-105%)'; setTimeout(actie, 200); }
+      else { el.style.transform = ''; wrap.classList.remove('klaar'); }
+    };
+    el.addEventListener('pointerup', los);
+    el.addEventListener('pointercancel', () => { bezig = false; el.style.transition = ''; el.style.transform = ''; wrap.classList.remove('klaar'); });
+    // Een sleepbeweging is geen tik (niet afvinken of openen).
+    el.addEventListener('click', (e) => { if (gesleept) { e.stopPropagation(); e.preventDefault(); gesleept = false; } }, true);
+  }
+
+  /* ---------- vegen: verwijderen of overslaan, met ongedaan maken ---------- */
+  let ongedaanTimer = null;
+  function toonOngedaan(tekst, terug) {
+    const m = $('melding');
+    m.textContent = tekst;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ongedaan'; b.textContent = 'Ongedaan maken';
+    b.onclick = () => { clearTimeout(ongedaanTimer); m.textContent = ''; terug(); };
+    m.appendChild(b);
+    clearTimeout(ongedaanTimer);
+    ongedaanTimer = setTimeout(() => { if (m.contains(b)) m.textContent = ''; }, 10000);
+  }
+  async function verwijderTaak(t) {
+    const sterren = Object.values(t.gedaan || {}).some((g) => g && g.p);
+    if (sterren) { t.weg = true; teken(); await bewaar(t); return 'weg'; } // verdiende sterren blijven tellen
+    taken = taken.filter((x) => x !== t); teken();
+    try { await db.doc('taken/' + t.id).delete(); } catch (e) { $('melding').textContent = 'Verwijderen lukte niet.'; return ''; }
+    return 'gewist';
+  }
+  async function veeg(i) {
+    const t = i.taak;
+    if (T.herhaalt(t)) {
+      const s = i.sleutel;
+      t.overslaan = Object.assign({}, t.overslaan || {}, { [s]: T.vandaag() });
+      teken();
+      await bewaar(t);
+      toonOngedaan('"' + t.titel + '" overgeslagen voor ' + lang(s) + '.', async () => {
+        delete t.overslaan[s]; if (!Object.keys(t.overslaan).length) delete t.overslaan;
+        teken(); await bewaar(t);
+      });
+    } else {
+      const hoe = await verwijderTaak(t);
+      if (!hoe) return;
+      toonOngedaan('"' + t.titel + '" verwijderd.', async () => {
+        if (hoe === 'weg') delete t.weg; else taken.push(t);
+        teken(); await bewaar(t);
+      });
+    }
   }
 
   const opDatum = (a, b) => (a.datum || '9999') < (b.datum || '9999') ? -1 : (a.datum || '9999') > (b.datum || '9999') ? 1 : a.taak.titel.localeCompare(b.taak.titel);
@@ -646,12 +734,7 @@
   $('fWeg').onclick = () => zeker($('fWeg'), async () => {
     const t = open; if (!t) return;
     $('dlg').close();
-    const sterren = Object.values(t.gedaan || {}).some((g) => g && g.p);
-    if (sterren) { t.weg = true; teken(); await bewaar(t); } // verdiende sterren blijven tellen
-    else {
-      taken = taken.filter((x) => x !== t); teken();
-      try { await db.doc('taken/' + t.id).delete(); } catch (e) { $('melding').textContent = 'Verwijderen lukte niet.'; }
-    }
+    await verwijderTaak(t);
   });
   $('form').onsubmit = (e) => {
     e.preventDefault();
