@@ -59,6 +59,10 @@
   .qr svg { width: 100%; height: auto; display: block; }
   .qrtekst { font-family: var(--sans); font-size: 14px; color: var(--zacht); margin: 0 0 20px; }
   dialog .acties { justify-content: center; }
+  .zelf { margin: 18px 0 4px; }
+  .zelfrij { display: flex; gap: 10px; margin-top: 8px; }
+  .zelfrij input { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(0,0,0,.2); background: #fff; }
+  #dZelfWeg { margin-top: 10px; }
   .afhaal { margin: 18px 0 4px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .afhaal #dAfhaalSvgVak { width: 100%; }
   .afhaal img, .afhaal svg { display: block; background: #fff; border-radius: 12px; padding: 14px 18px; width: 100%; max-width: 560px; height: auto; box-sizing: border-box; margin: 0 auto; }
@@ -94,6 +98,15 @@
       <div class="codewaarde" id="dCodeWaarde"></div>
       <button class="knop" id="dKopieer">Kopiëren</button>
     </div>
+    <div class="zelf" id="dZelf" hidden>
+      <div class="label">Trackingcode of volglink toevoegen</div>
+      <div class="zelfrij">
+        <input id="dZelfVeld" type="text" autocomplete="off" spellcheck="false" placeholder="bv. 3SABC123456789 of de link van de vervoerder">
+        <button class="knop vol" id="dZelfBewaar">Bewaren</button>
+      </div>
+      <p class="qrtekst" id="dZelfFout" hidden></p>
+    </div>
+    <button class="knop" id="dZelfWeg" hidden>Toegevoegde tracking wissen</button>
     <button class="knop vol groot" id="dOpen" hidden>Volg het pakje hier</button>
     <div id="dLinkDeel">
       <div class="qr" id="dQr"></div>
@@ -128,7 +141,25 @@
   };
   const CACHE = 'hub.pakjes';
 
-  let db = null, data = null, verborgen = {}, bezig = false, openLink = null;
+  let db = null, data = null, verborgen = {}, extra = {}, bezig = false, openLink = null, open = null;
+
+  // Zelf toegevoegde tracking (als er geen verzendmail kwam): pakjes/extra = { ids: { <sleutel>: { code, link, datum } } }.
+  function volglinkVan(code) {
+    if (/^3S[A-Z0-9]+$/.test(code)) return 'https://jouw.postnl.nl/track-and-trace/' + code + '-BE';
+    if (/^JVGL\d+$/.test(code)) return 'https://www.dhl.com/be-nl/home/tracking/tracking-parcel.html?submit=1&tracking-id=' + code;
+    if (/^(32\d{22}|CD\d{9}BE)$/.test(code)) return 'https://track.bpost.cloud/btr/web/#/search?itemCode=' + code + '&lang=nl';
+    if (/^1Z[A-Z0-9]{16}$/.test(code)) return 'https://www.ups.com/track?loc=nl_BE&tracknum=' + code;
+    return '';
+  }
+  function verrijk(p) {
+    const k = (p.sleutels && p.sleutels.length ? p.sleutels : [p.id]).find((x) => extra[x]);
+    if (!k) return p;
+    const e = extra[k], q = Object.assign({}, p, { zelf: k });
+    if (e.code && !p.code) q.code = e.code;
+    if (e.link && (!p.link || !p.volgen)) { q.link = e.link; q.volgen = true; }
+    if (q.status === 'besteld') q.status = 'verzonden';
+    return q;
+  }
 
   function laatsteStand() {
     try { return JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) { return null; }
@@ -137,7 +168,7 @@
 
   // Een pakje kan onder meerdere namen bekend zijn (rij, bestelnummer, trackingcode): afgevinkt is afgevinkt, onder welke naam ook.
   const sleutels = (p) => (p.sleutels && p.sleutels.length ? p.sleutels : [p.id]);
-  function zichtbaar() { return data ? data.pakjes.filter((p) => !sleutels(p).some((k) => verborgen[k])) : []; }
+  function zichtbaar() { return data ? data.pakjes.filter((p) => !sleutels(p).some((k) => verborgen[k])).map(verrijk) : []; }
 
   function wanneer(p) {
     if (p.status === 'klaar') {
@@ -158,7 +189,7 @@
 
   function rijHtml(p) {
     const wat = p.wat || (p.ordernr ? 'Bestelling ' + p.ordernr : 'Bestelling');
-    const knop = (p.link || p.code) ? `<button class="knop vol" data-a="volg">${p.status === 'klaar' && (p.afhaalcode || p.code) ? 'Afhaalcode' : p.volgen || (p.link && p.code) ? 'Volgen' : p.link ? 'Bestelling bekijken' : 'Trackingcode'}</button>` : '';
+    const knop = `<button class="knop${p.link || p.code ? ' vol' : ''}" data-a="volg">${p.status === 'klaar' && (p.afhaalcode || p.code) ? 'Afhaalcode' : p.volgen || (p.link && p.code) ? 'Volgen' : p.link ? 'Bestelling bekijken' : p.code ? 'Trackingcode' : 'Tracking toevoegen'}</button>`;
     const ico = p.status === 'klaar' ? ICOON.winkel : p.status === 'besteld' ? ICOON.bon : ICOON.doos;
     const w = wanneer(p);
     return `<li class="pakje" data-st="${esc(p.status)}" data-id="${esc(p.id)}">
@@ -219,7 +250,12 @@
   }
 
   function toonVolgen(p) {
+    open = p;
     openLink = p.link || '';
+    // Nog geen trackingcode uit de mails: zelf een code of link kunnen toevoegen.
+    $('dZelf').hidden = !!(p.code || p.zelf);
+    $('dZelfWeg').hidden = !p.zelf;
+    $('dZelfVeld').value = ''; $('dZelfFout').hidden = true;
     $('dTitel').textContent = p.wat || (p.ordernr ? 'Bestelling ' + p.ordernr : p.winkel);
     $('dSub').textContent = p.winkel + (p.ordernr && p.wat ? ' · ' + p.ordernr : '');
     // Klaar om af te halen: de barcode groot tonen, zodat je ze kan laten scannen of met je gsm kan fotograferen.
@@ -263,6 +299,37 @@
     }
   };
   $('dSluit').onclick = () => $('dlg').close();
+  async function bewaarExtra() {
+    const grens = new Date(); grens.setDate(grens.getDate() - 60);
+    Object.keys(extra).forEach((k) => { if ((extra[k].datum || '') < iso(grens)) delete extra[k]; });
+    try { await db.doc('pakjes/extra').set({ ids: extra }); }
+    catch (e) { melding('Niet bewaard: ' + (e.message || 'geen verbinding')); }
+  }
+  $('dZelfBewaar').onclick = async () => {
+    const v = $('dZelfVeld').value.trim();
+    if (!v || !open) return;
+    let code = '', link = '';
+    if (/^https?:\/\//i.test(v)) {
+      link = v;
+      code = ((v.toUpperCase().match(/\b(3S[A-Z0-9]{8,13}|JVGL\d{10,22}|32\d{22}|CD\d{9}BE|1Z[A-Z0-9]{16})\b/) || [])[1]) || '';
+    } else {
+      code = v.toUpperCase().replace(/\s+/g, '');
+      link = volglinkVan(code);
+    }
+    if (!/^https:\/\//i.test(link) && !code) { $('dZelfFout').textContent = 'Dat lijkt geen trackingcode of volglink.'; $('dZelfFout').hidden = false; return; }
+    if (link && !/^https:\/\//i.test(link)) link = '';
+    extra[sleutels(open)[0]] = { code: code, link: link, datum: vandaag() };
+    await bewaarExtra();
+    teken();
+    const nu = zichtbaar().find((x) => x.id === open.id);
+    if (nu) toonVolgen(nu);
+  };
+  $('dZelfWeg').onclick = async () => {
+    if (!open || !open.zelf) return;
+    delete extra[open.zelf];
+    await bewaarExtra();
+    $('dlg').close(); teken();
+  };
   $('dOpen').onclick = () => {
     // Nieuw venster; het keukenscherm sluit het zelf na 3 minuten (er is daar geen knop om terug te gaan).
     const w = window.open(openLink, '_blank');
@@ -292,6 +359,7 @@
   (async () => {
     data = laatsteStand(); teken();
     db = await claude.use('db');
+    db.doc('pakjes/extra').onSnapshot((s) => { extra = (s.exists && s.data().ids) ? Object.assign({}, s.data().ids) : {}; teken(); }, () => {});
     db.doc('pakjes/verborgen').onSnapshot((s) => { verborgen = (s.exists && s.data().ids) ? Object.assign({}, s.data().ids) : {}; teken(); }, () => {});
     laad(false);
     setInterval(() => laad(false), 15 * 60000);
