@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="../shared/huisstijl.css">
 <style>
   body { padding: var(--gutter); display: flex; flex-direction: column; min-height: 100vh; gap: 22px; }
+  [hidden] { display: none !important; }
   input { -webkit-user-select: text; user-select: text; }
   .balk { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .titel { flex: 1; min-width: 200px; }
@@ -31,7 +32,9 @@
   dialog h2 { font-family: var(--serif); font-weight: normal; font-size: 30px; margin: 0 0 18px; }
   .veld { margin-bottom: 16px; }
   .veld .label { display: block; margin-bottom: 8px; }
-  .veld input { font-family: var(--sans); font-size: 16px; color: var(--navy); width: 100%; min-height: 50px; padding: 0 14px; border: 1px solid var(--beige); border-radius: 12px; background: var(--wit); }
+  .veld input::placeholder { color: var(--zacht); opacity: .8; }
+  .veld .hulp { font-family: var(--sans); font-size: 13px; color: var(--zacht); margin-top: 6px; }
+  .veld input { font-family: var(--sans); font-size: 18px; color: var(--navy); width: 100%; min-height: 50px; padding: 0 14px; border: 1px solid var(--beige); border-radius: 12px; background: var(--wit); }
   .snel { display: flex; gap: 8px; flex-wrap: wrap; }
   .snel button { font-family: var(--sans); font-size: 14px; color: var(--navy); background: var(--room); border: 1px solid var(--lijn); border-radius: 999px; min-height: 42px; padding: 0 16px; cursor: pointer; }
   .snel button[aria-pressed="true"] { background: var(--navy); color: var(--wit); border-color: var(--navy); }
@@ -64,7 +67,7 @@
   <dialog id="dlg">
     <form method="dialog" id="form">
       <h2 id="dTitel"></h2>
-      <div class="veld"><label class="label" for="fGerecht">Wat eten we?</label><input id="fGerecht" autocomplete="off" maxlength="120"></div>
+      <div class="veld"><label class="label" for="fGerecht">Zelf typen</label><input id="fGerecht" autocomplete="off" maxlength="120" enterkeyhint="done" placeholder="Tik hier en typ wat we eten, bv. frietjes of restjes"><div class="hulp">Of kies hieronder een recept of iets wat je eerder at.</div></div>
       <div class="veld" id="receptVeld"><span class="label">Uit de recepten</span><div class="snel" id="receptKeuze"></div></div>
       <div class="veld" id="snelVeld"><span class="label">Eerder gegeten</span><div class="snel" id="snel"></div></div>
       <div class="acties">
@@ -149,12 +152,14 @@
     lijst.forEach((g) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = g; b.onclick = () => { $('fGerecht').value = g; gekozenRecept = ''; markeer(); }; $('snel').appendChild(b); });
     $('fWis').hidden = !m.gerecht;
     $('dlg').showModal();
-    $('fGerecht').focus();
+    $('fGerecht').blur();
   }
 
   function markeer() {
     $('receptKeuze').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === gekozenRecept));
   }
+  // Toetsenbord open: het typveld in beeld houden.
+  $('fGerecht').addEventListener('focus', () => setTimeout(() => $('fGerecht').scrollIntoView({ block: 'center', behavior: 'smooth' }), 300));
   $('fGerecht').addEventListener('input', () => { const r = recepten.find((x) => x.id === gekozenRecept); if (r && $('fGerecht').value.trim() !== r.titel) { gekozenRecept = ''; markeer(); } });
 
   async function bewaar(dag, data) {
