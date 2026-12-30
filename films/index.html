@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Onze filmlijst</title>
+<link rel="stylesheet" href="../shared/huisstijl.css">
+<style>
+  body { padding: var(--gutter); display: flex; flex-direction: column; min-height: 100vh; gap: 22px; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
+  [hidden] { display: none !important; }
+  body > * { flex-shrink: 0; }
+  .balk { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .titel { flex: 1; min-width: 200px; }
+  .titel h1 { font-family: var(--script); font-weight: normal; font-size: clamp(48px, 6vw, 76px); margin: 0; line-height: 1; }
+  .melding { font-family: var(--sans); font-size: 14px; text-align: center; color: var(--zacht); }
+  .melding:empty { display: none; }
+  .rij { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .rij .label { margin-left: auto; }
+  .knop[aria-pressed="true"] { background: var(--navy); color: var(--wit); border-color: var(--navy); }
+  .filters .knop { font-size: 14px; padding: 8px 16px; min-height: 44px; }
+
+  /* Onze films: rijen */
+  .lijst { background: var(--wit); border: 1px solid var(--lijn); border-radius: var(--radius); overflow: hidden; }
+  .film { display: flex; align-items: center; border-bottom: 1px solid var(--lijn); }
+  .film:last-child { border-bottom: 0; }
+  .film .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 20px; padding: 14px 22px 14px 4px; background: none; border: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+  .film .open:active { background: var(--room); }
+  .vink { flex: none; width: 72px; align-self: stretch; min-height: 64px; display: grid; place-items: center; background: none; border: 0; cursor: pointer; padding: 0; }
+  .vink i { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--zacht); display: grid; place-items: center; }
+  .vink svg { width: 20px; height: 20px; fill: none; stroke: var(--wit); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
+  .gezien .vink i { background: var(--navy); border-color: var(--navy); }
+  .gezien .vink svg { visibility: visible; }
+  .gezien .open { opacity: .55; }
+  .tekst { flex: 1; min-width: 0; }
+  .naam { font-size: clamp(20px, 1.6vw, 24px); line-height: 1.15; overflow-wrap: anywhere; }
+  .meta { font-family: var(--sans); font-size: 14px; color: var(--zacht); margin-top: 4px; }
+  .score { flex: none; font-family: var(--sans); font-size: 20px; font-variant-numeric: tabular-nums; text-align: right; }
+  .score small { display: block; font-size: 11px; letter-spacing: .1em; color: var(--zacht); }
+
+  /* Kinderfilms: posters */
+  .posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(140px, 15vw, 210px), 1fr)); gap: clamp(14px, 1.8vw, 24px); }
+  .poster { position: relative; display: flex; flex-direction: column; background: var(--wit); border: 1px solid var(--lijn); border-radius: var(--radius); overflow: hidden; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .poster:active { background: var(--room); }
+  .beeld { position: relative; width: 100%; aspect-ratio: 2 / 3; background: var(--room); display: grid; place-items: center; overflow: hidden; }
+  .beeld svg { width: 38%; stroke: var(--navy); fill: none; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+  .beeld img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--room); }
+  .poster .onder { padding: 12px 14px 14px; }
+  .poster .naam { font-size: 19px; }
+  .poster .meta { font-size: 13px; }
+  .poster .ok { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 50%; background: var(--navy); display: none; place-items: center; border: 2px solid var(--wit); }
+  .poster .ok svg { width: 22px; height: 22px; fill: none; stroke: var(--wit); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .poster.gezien .ok { display: grid; }
+  .poster.gezien .beeld img, .poster.gezien .beeld svg { opacity: .5; }
+
+  dialog { border: 0; border-radius: var(--radius); padding: 28px; background: var(--wit); color: var(--navy); width: min(620px, 94vw); max-height: 94vh; overflow: auto; }
+  dialog::backdrop { background: rgba(44, 62, 82, .35); }
+  dialog h2 { font-family: var(--serif); font-weight: normal; font-size: 30px; margin: 0 0 8px; overflow-wrap: anywhere; }
+  .detail { display: flex; gap: 24px; }
+  .detail .beeld { flex: none; width: min(230px, 36vw); align-self: flex-start; border-radius: 12px; }
+  .detail p { font-size: 20px; line-height: 1.4; margin: 16px 0 0; }
+  .bron { font-family: var(--sans); font-size: 12px; color: var(--zacht); margin-top: 16px; }
+  .acties { display: flex; justify-content: space-between; gap: 10px; margin-top: 26px; flex-wrap: wrap; }
+  .acties > div { display: flex; gap: 10px; flex-wrap: wrap; }
+  .veld { margin-bottom: 16px; }
+  .veld .label { display: block; margin-bottom: 8px; }
+  .veld input, .veld select { font-family: var(--sans); font-size: 17px; color: var(--navy); width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid var(--beige); border-radius: 12px; background: var(--wit); }
+  .naast { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; }
+  .keuzes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+  .keuzes button { padding: 0; border: 3px solid transparent; border-radius: 12px; overflow: hidden; background: none; cursor: pointer; }
+  .keuzes button[aria-pressed="true"] { border-color: var(--navy); }
+</style>
+</head>
+<body data-home="../" data-terug="5">
+  <div class="balk">
+    <a class="knop" href="../#entertainment">Terug</a>
+    <div class="titel"><h1>Onze filmlijst</h1></div>
+    <button class="knop vol" id="nieuw">Film toevoegen</button>
+  </div>
+  <div class="rij" id="tabs">
+    <button class="knop" data-tab="ons">Onze films</button>
+    <button class="knop" data-tab="kind">Kinderfilms</button>
+    <span class="label" id="teller"></span>
+  </div>
+  <div class="rij filters" id="filters"></div>
+  <div class="melding" id="melding" role="status"></div>
+  <div id="inhoud"></div>
+
+  <dialog id="zien">
+    <div class="detail">
+      <div class="beeld" id="zBeeld"></div>
+      <div class="tekst"><h2 id="zTitel"></h2><div class="meta" id="zMeta"></div><p id="zInfo"></p><div class="bron" id="zBron">Foto: Wikipedia</div></div>
+    </div>
+    <div class="acties">
+      <div><button class="knop" id="zWeg">Verwijderen</button></div>
+      <div><button class="knop" id="zSluit">Sluiten</button><button class="knop vol" id="zGezien"></button></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg">
+    <form id="form">
+      <h2 id="fKop">Film toevoegen</h2>
+      <div class="veld"><label class="label" for="fTitel">Titel</label><input id="fTitel" maxlength="120" required autocomplete="off"></div>
+      <div class="naast">
+        <div class="veld"><label class="label" for="fJaar">Jaar</label><input id="fJaar" type="number" min="1900" max="2100" inputmode="numeric"></div>
+        <div class="veld"><label class="label" for="fMin">Minuten</label><input id="fMin" type="number" min="1" max="600" inputmode="numeric"></div>
+        <div class="veld" id="vSfeer"><label class="label" for="fSfeer">Sfeer</label><select id="fSfeer"></select></div>
+        <div class="veld" id="vVoor"><label class="label" for="fVoor">Voor wie</label><select id="fVoor"><option>Samen</option><option>Vanaf 6</option></select></div>
+      </div>
+      <div class="veld"><label class="label" for="fInfo">Waarover</label><input id="fInfo" maxlength="200" autocomplete="off"></div>
+      <div class="veld" id="vFoto"><button type="button" class="knop" id="fZoek">Zoek een foto</button><div class="meta" id="fMelding"></div><div class="keuzes" id="fKeuzes"></div></div>
+      <div class="acties"><div></div><div><button type="button" class="knop" id="fAnnuleer">Annuleren</button><button type="submit" class="knop vol">Opslaan</button></div></div>
+    </form>
+  </dialog>
+
+<script src="../shared/config.js"></script>
+<script src="../shared/hub-db.js"></script>
+<script src="../shared/kiosk.js"></script>
+<script src="lijst.js?v=1"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const VINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  const KLAPPER = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="10.5" rx="1.5"/><path d="M3 10 2.4 6.6l17.4-3.1.6 3.4L3 10ZM7 5.8l2.3 3.1M12 4.9l2.3 3.1"/></svg>';
+  const SFEREN = ['Mysterie', 'Politie en misdaad', 'Drama', 'Horror', 'Sciencefiction', 'Fantasy', 'Spanning', 'Avontuur', 'Muziek', 'Animatie', 'Documentaire', 'Romantisch', 'Komedie'];
+  const vandaag = () => { const n = new Date(); return new Date(n - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const duur = (m) => !m ? '' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' u' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : '');
+
+  /* De vaste lijst (lijst.js) + wat in de opslag staat: films/<id> = {gezien, weg} of een eigen film. */
+  let docs = {}, db = null;
+  const films = () => {
+    const m = new Map(FILMLIJST.map((f) => [f.id, f]));
+    Object.keys(docs).forEach((id) => m.set(id, Object.assign({}, m.get(id), docs[id], { id })));
+    return [...m.values()].filter((f) => f.titel && !f.weg);
+  };
+  function bewaar(id, deel) {
+    if (!db) { $('melding').textContent = 'Nog geen verbinding met de opslag. Probeer zo opnieuw.'; return false; }
+    const vorig = docs[id];
+    docs[id] = Object.assign({}, vorig, deel);
+    teken();
+    db.doc('films/' + id).set(docs[id]).then(() => { $('melding').textContent = ''; }, (e) => {
+      console.error('films:', e);
+      if (vorig) docs[id] = vorig; else delete docs[id];
+      teken();
+      $('melding').textContent = 'Bewaren is niet gelukt. Probeer opnieuw.';
+    });
+    return true;
+  }
+  const wissel = (f) => bewaar(f.id, { gezien: f.gezien ? '' : vandaag() });
+
+  /* ---------- posterfoto's: rechtstreeks van Wikipedia, niets wordt gekopieerd ---------- */
+  const API = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=330&pilicense=any&redirects=1';
+  let fotos = {};
+  try { fotos = JSON.parse(localStorage.getItem('hub.films.fotos') || '{}'); } catch (e) { /* geen opslag */ }
+  let bezig = false; const gevraagd = new Set();
+  async function haalFotos() {
+    if (bezig) return;
+    const nodig = [...new Set(films().filter((f) => f.lijst === 'kind' && f.wiki && !fotos[f.wiki] && !gevraagd.has(f.wiki)).map((f) => f.wiki))].slice(0, 40);
+    if (!nodig.length) return;
+    bezig = true;
+    try {
+      const q = (await (await fetch(API + '&pilimit=50&titles=' + encodeURIComponent(nodig.join('|')))).json()).query;
+      const naar = {};
+      (q.normalized || []).concat(q.redirects || []).forEach((r) => { naar[r.from] = r.to; });
+      const per = {};
+      (q.pages || []).forEach((p) => { if (p.thumbnail) per[p.title] = p.thumbnail.source; });
+      nodig.forEach((w) => { gevraagd.add(w); let t = w; for (let i = 0; i < 3 && naar[t]; i++) t = naar[t]; if (per[t]) fotos[w] = per[t]; });
+      try { localStorage.setItem('hub.films.fotos', JSON.stringify(fotos)); } catch (e) { /* ok */ }
+      bezig = false;
+      teken();
+      haalFotos();
+    } catch (e) { bezig = false; setTimeout(haalFotos, 30000); }
+  }
+  function beeld(host, f) {
+    host.innerHTML = KLAPPER;
+    const src = f.wiki && fotos[f.wiki];
+    if (!src) return;
+    const img = document.createElement('img');
+    img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+    img.onerror = () => { img.remove(); if (fotos[f.wiki] === src) delete fotos[f.wiki]; }; // adres veranderd: volgende keer opnieuw opvragen
+    img.src = src;
+    host.appendChild(img);
+  }
+
+  /* ---------- tekenen ---------- */
+  let tab = location.hash === '#kind' ? 'kind' : 'ons', kies = 'Alle', nogNiet = true;
+  function filterKnop(tekst, aan, doe) {
+    const b = document.createElement('button');
+    b.className = 'knop'; b.textContent = tekst; b.setAttribute('aria-pressed', aan); b.onclick = doe;
+    $('filters').appendChild(b);
+  }
+  function teken() {
+    const alle = films().filter((f) => f.lijst === tab);
+    document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+    $('teller').textContent = alle.filter((f) => f.gezien).length + ' van ' + alle.length + ' gezien';
+    const veld = tab === 'ons' ? 'sfeer' : 'voor';
+    $('filters').innerHTML = '';
+    filterKnop('Nog niet gezien', nogNiet, () => { nogNiet = !nogNiet; teken(); });
+    ['Alle'].concat(tab === 'ons' ? SFEREN : ['Samen', 'Vanaf 6']).forEach((s) => filterKnop(s, kies === s, () => { kies = s; teken(); }));
+    const zicht = alle.filter((f) => (kies === 'Alle' || f[veld] === kies) && (!nogNiet || !f.gezien));
+    const host = $('inhoud');
+    host.innerHTML = '';
+    host.className = !zicht.length ? 'melding' : tab === 'ons' ? 'lijst' : 'posters';
+    if (!zicht.length) host.textContent = 'Geen films met deze keuze.';
+    zicht.forEach((f) => host.appendChild(tab === 'ons' ? rij(f) : poster(f)));
+  }
+  const meta = (f) => [f.lijst === 'ons' ? f.sfeer : f.voor, duur(f.min), f.jaar].filter(Boolean).join(' · ');
+  function rij(f) {
+    const el = document.createElement('div');
+    el.className = 'film' + (f.gezien ? ' gezien' : '');
+    el.innerHTML = '<button class="vink"><i>' + VINK + '</i></button><button class="open"><span class="tekst"><div class="naam"></div><div class="meta"></div></span><span class="score"></span></button>';
+    const v = el.querySelector('.vink');
+    v.setAttribute('aria-label', f.titel + ' gezien'); v.setAttribute('aria-pressed', !!f.gezien);
+    v.onclick = () => wissel(f);
+    el.querySelector('.naam').textContent = f.titel;
+    el.querySelector('.meta').textContent = meta(f);
+    if (f.imdb) { el.querySelector('.score').textContent = f.imdb.toFixed(1).replace('.', ','); el.querySelector('.score').insertAdjacentHTML('beforeend', '<small>IMDb</small>'); }
+    el.querySelector('.open').onclick = () => toon(f);
+    return el;
+  }
+  function poster(f) {
+    const el = document.createElement('button');
+    el.className = 'poster' + (f.gezien ? ' gezien' : '');
+    el.innerHTML = '<span class="beeld"></span><span class="onder"><div class="naam"></div><div class="meta"></div></span><span class="ok">' + VINK + '</span>';
+    beeld(el.querySelector('.beeld'), f);
+    el.querySelector('.naam').textContent = f.titel;
+    el.querySelector('.meta').textContent = meta(f);
+    el.onclick = () => toon(f);
+    return el;
+  }
+
+  /* ---------- één film ---------- */
+  let open = null;
+  function toon(f) {
+    open = f;
+    const kind = f.lijst === 'kind';
+    $('zBeeld').hidden = !kind;
+    if (kind) beeld($('zBeeld'), f);
+    $('zBron').hidden = !(kind && f.wiki && fotos[f.wiki]);
+    $('zTitel').textContent = f.titel;
+    $('zMeta').textContent = meta(f) + (f.imdb ? ' · IMDb ' + f.imdb.toFixed(1).replace('.', ',') : '');
+    $('zInfo').textContent = f.info || '';
+    $('zGezien').textContent = f.gezien ? 'Toch niet gezien' : 'Gezien';
+    $('zWeg').textContent = 'Verwijderen'; delete $('zWeg').dataset.zeker;
+    $('zien').showModal();
+  }
+  $('zSluit').onclick = () => $('zien').close();
+  $('zGezien').onclick = () => { $('zien').close(); wissel(open); };
+  $('zWeg').onclick = () => {
+    const b = $('zWeg');
+    if (!b.dataset.zeker) { b.dataset.zeker = 1; b.textContent = 'Zeker verwijderen?'; return; }
+    $('zien').close(); bewaar(open.id, { weg: true });
+  };
+
+  /* ---------- toevoegen ---------- */
+  SFEREN.forEach((s) => $('fSfeer').add(new Option(s, s)));
+  let gekozen = '';
+  $('nieuw').onclick = () => {
+    $('form').reset(); gekozen = ''; $('fKeuzes').innerHTML = ''; $('fMelding').textContent = '';
+    const kind = tab === 'kind';
+    $('fKop').textContent = kind ? 'Kinderfilm toevoegen' : 'Film toevoegen';
+    $('vSfeer').hidden = kind; $('vVoor').hidden = $('vFoto').hidden = !kind;
+    $('dlg').showModal();
+  };
+  $('fAnnuleer').onclick = () => $('dlg').close();
+  $('fZoek').onclick = async () => {
+    const t = $('fTitel').value.trim();
+    if (!t) { $('fMelding').textContent = 'Vul eerst de titel in.'; return; }
+    $('fMelding').textContent = 'Even zoeken…'; $('fKeuzes').innerHTML = ''; gekozen = '';
+    try {
+      const j = await (await fetch(API + '&pilimit=12&generator=search&gsrlimit=12&gsrsearch=' + encodeURIComponent(t + ' ' + $('fJaar').value + ' film'))).json();
+      const p = ((j.query && j.query.pages) || []).filter((x) => x.thumbnail).sort((a, b) => a.index - b.index).slice(0, 4);
+      $('fMelding').textContent = p.length ? 'Tik op de juiste foto.' : 'Niets gevonden. Probeer de Engelse titel.';
+      p.forEach((x) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.setAttribute('aria-label', x.title); b.setAttribute('aria-pressed', false);
+        b.innerHTML = '<span class="beeld"><img alt=""></span>';
+        b.querySelector('img').src = x.thumbnail.source;
+        b.onclick = () => {
+          gekozen = x.title; fotos[x.title] = x.thumbnail.source;
+          $('fMelding').textContent = x.title;
+          $('fKeuzes').querySelectorAll('button').forEach((k) => k.setAttribute('aria-pressed', k === b));
+        };
+        $('fKeuzes').appendChild(b);
+      });
+    } catch (e) { $('fMelding').textContent = 'Zoeken is niet gelukt. Probeer opnieuw.'; }
+  };
+  $('form').onsubmit = (e) => {
+    e.preventDefault();
+    const titel = $('fTitel').value.trim();
+    if (!titel) return;
+    const f = { lijst: tab, titel, jaar: Number($('fJaar').value) || 0, min: Number($('fMin').value) || 0, info: $('fInfo').value.trim() };
+    if (tab === 'kind') { f.voor = $('fVoor').value; if (gekozen) f.wiki = gekozen; } else f.sfeer = $('fSfeer').value;
+    if (bewaar('eigen-' + Date.now().toString(36), f)) { $('dlg').close(); haalFotos(); }
+    else $('fMelding').textContent = 'Nog geen verbinding.';
+  };
+
+  $('tabs').onclick = (e) => {
+    const t = e.target.dataset.tab;
+    if (t && t !== tab) { tab = t; kies = 'Alle'; history.replaceState(null, '', '#' + t); teken(); }
+  };
+
+  /* ---------- laden ---------- */
+  teken(); haalFotos();
+  let pogingen = 0;
+  function luister() {
+    db.collection('films').onSnapshot((snap) => {
+      docs = {};
+      snap.docs.forEach((s) => { docs[s.id] = JSON.parse(JSON.stringify(s.data() || {})); });
+      teken(); haalFotos();
+    }, (e) => {
+      console.error('films:', e);
+      if (++pogingen <= 5) setTimeout(luister, 3000);
+      else $('melding').textContent = 'Wat we al zagen kon niet geladen worden.';
+    });
+  }
+  claude.use('db').then((d) => { db = d; if (d) luister(); });
+</script>
+</body>
+</html>

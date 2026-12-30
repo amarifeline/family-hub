@@ -13,6 +13,8 @@ taken/              taken per persoon (eenmalig of herhalend, met deadline), ste
 medisch/            infofiche per persoon (bloedgroep, medicatie, allergieën, gewicht, huisarts),
                     achter een pincode. Apps Script: Medisch.gs. Niets wordt op het toestel bewaard,
                     behalve de pincode als je "Onthoud op dit toestel" aanvinkt (enkel op je eigen gsm).
+films/              onze filmlijst en de kinderfilms (met posterfoto's, rechtstreeks van Wikipedia), in de map
+                    Entertainment. Vaste lijst: films/lijst.js; gezien, eigen films en verwijderd: collectie films
 instellingen/       verbinding en sleutel nakijken, opslag testen
 kids/               kidsversie voor de iPads van Mila en Finn: eigen taken afvinken (wij keuren goed),
                     sterrenpot met beloningen aanvragen, fruit van vandaag, aftellen. Eigen sleutel per kind
