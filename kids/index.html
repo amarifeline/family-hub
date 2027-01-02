@@ -40,6 +40,26 @@
   .kaart .getal { font-family: var(--sans); font-weight: 300; font-size: 64px; line-height: .9; font-variant-numeric: tabular-nums; }
   .kaart .onder { font-family: var(--sans); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--zacht); margin-top: 6px; }
   .kaart .fnaam { font-family: var(--serif); font-size: 30px; line-height: 1.1; }
+  button.kaart { font: inherit; color: var(--navy); text-align: left; cursor: pointer; border: 2px solid var(--kd); -webkit-tap-highlight-color: transparent; }
+  button.kaart:active { transform: scale(.97); }
+
+  /* Fruitmenu van de week */
+  #fruitDlg { width: min(960px, 94vw); }
+  #fruitDlg h2 { flex: 1; margin: 0; font-family: var(--script); font-weight: normal; font-size: 52px; line-height: 1; padding-top: 8px; }
+  .fweek { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .fdag { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; border-radius: 24px; border: 3px solid transparent; background: var(--room); padding: 16px 6px; }
+  .fdag.nu { background: var(--k); border-color: var(--kd); }
+  .fdag .fd { font-family: var(--sans); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  .fdag .ic { font-size: 64px; line-height: 1; height: 72px; display: grid; place-items: center; }
+  .fdag .ic svg { width: 68px; height: 68px; }
+  .fdag .fnaam { font-family: var(--serif); font-size: 20px; line-height: 1.15; overflow-wrap: anywhere; }
+  @media (max-width: 700px) {
+    .fweek { grid-template-columns: 1fr; }
+    .fdag { flex-direction: row; text-align: left; padding: 8px 18px; gap: 16px; }
+    .fdag .fd { width: 92px; }
+    .fdag .ic { font-size: 46px; height: 56px; }
+    .fdag .ic svg { width: 50px; height: 50px; }
+  }
   .nachtjes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; max-width: 220px; }
   .nachtjes i { width: 14px; height: 14px; border-radius: 50%; background: var(--navy); opacity: .8; }
 
@@ -142,6 +162,14 @@
   <div class="dnoot" id="dNoot"></div>
 </dialog>
 
+<dialog id="fruitDlg" aria-label="Fruitmenu">
+  <div class="dkop">
+    <h2>Mijn fruitmenu</h2>
+    <button type="button" class="dicht" id="fruitDicht" aria-label="Sluiten"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+  </div>
+  <div class="fweek" id="fruitWeek"></div>
+</dialog>
+
 <script src="../shared/config.js"></script>
 <script src="../shared/taken.js?v=6"></script>
 <script>
@@ -203,18 +231,18 @@
   const ROZIJNEN = '<svg class="eigen" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#3A2230" stroke-width="1.2"><ellipse cx="22" cy="40" rx="11" ry="9" fill="#6B3E57" transform="rotate(-18 22 40)"/><ellipse cx="42" cy="42" rx="11" ry="9" fill="#5A3349" transform="rotate(14 42 42)"/><ellipse cx="32" cy="26" rx="11" ry="9" fill="#7A4864" transform="rotate(6 32 26)"/><ellipse cx="16" cy="22" rx="8" ry="7" fill="#5A3349" transform="rotate(-30 16 22)"/><ellipse cx="48" cy="24" rx="8" ry="7" fill="#6B3E57" transform="rotate(28 48 24)"/></g></svg>';
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function fruitIcoon(f) { const v = String((f && f.icoon) || ''); return v === 'eigen:rozijnen' ? ROZIJNEN : esc(v) || '🍽️'; }
-  function fruitVandaag(fruit, keuze) {
-    const wd = new Date().getDay(); // 0 = zondag
-    if (wd === 0 || wd === 6) return null;
+  // Het menu van maandag tot vrijdag: één fruit (of null) per dag.
+  function fruitWeek(fruit, keuze) {
     const sorted = fruit.slice().sort((a, b) => (a.volgorde || 0) - (b.volgorde || 0));
     const actief = sorted.filter((f) => f.frigo && f.lust !== 'lust niet');
     const eerst = actief.filter((f) => f.voorrang), gewoon = actief.filter((f) => !f.voorrang);
     const fav = gewoon.filter((f) => f.lust === 'favoriet'), rest = gewoon.filter((f) => f.lust !== 'favoriet');
     const reeks = eerst.concat(fav);
     for (let i = 0; i < Math.max(rest.length, fav.length); i++) { if (rest[i]) reeks.push(rest[i]); if (fav[i]) reeks.push(fav[i]); }
-    const d = DAGEN[wd - 1], i = wd - 1;
-    const k = keuze && keuze[d], eigen = k && fruit.find((x) => x.id === k);
-    return eigen || (reeks.length ? reeks[i % reeks.length] : null);
+    return DAGEN.map((d, i) => {
+      const k = keuze && keuze[d], eigen = k && fruit.find((x) => x.id === k);
+      return eigen || (reeks.length ? reeks[i % reeks.length] : null);
+    });
   }
 
   /* ---------- verbinding ---------- */
@@ -319,17 +347,34 @@
     tekenKaartjes();
     tekenTaken();
     if ($('potDlg').open) tekenPot();
+    if ($('fruitDlg').open) tekenFruit();
   }
+
+  function tekenFruit() {
+    const wd = new Date().getDay(), host = $('fruitWeek');
+    host.innerHTML = '';
+    fruitWeek(data.fruit || [], data.keuze || {}).forEach((f, i) => {
+      const el = document.createElement('div'); el.className = 'fdag' + (i === wd - 1 ? ' nu' : '');
+      el.innerHTML = '<div class="fd">' + DAGEN[i] + '</div><div class="ic">' + (f ? fruitIcoon(f) : '') + '</div><div class="fnaam"></div>';
+      el.querySelector('.fnaam').textContent = f ? f.naam : '';
+      host.appendChild(el);
+    });
+  }
+  $('fruitDicht').onclick = () => $('fruitDlg').close();
+  $('fruitDlg').onclick = (e) => { if (e.target === $('fruitDlg')) $('fruitDlg').close(); };
 
   function tekenKaartjes() {
     const host = $('kaartjes');
     host.innerHTML = '';
     const nu = new Date(), vandaag = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate());
     if (data.fruit) {
-      const fr = fruitVandaag(data.fruit, data.keuze || {});
+      // Tik op de kaart = het menu van de hele week. In het weekend toont ze het fruit van maandag.
+      const wd = nu.getDay(), weekend = wd === 0 || wd === 6;
+      const fr = fruitWeek(data.fruit, data.keuze || {})[weekend ? 0 : wd - 1];
       if (fr) {
-        const el = document.createElement('div'); el.className = 'kaart';
-        el.innerHTML = '<div class="ic">' + fruitIcoon(fr) + '</div><div><div class="fnaam"></div><div class="onder">fruit van vandaag</div></div>';
+        const el = document.createElement('button'); el.type = 'button'; el.className = 'kaart';
+        el.onclick = () => { tekenFruit(); $('fruitDlg').showModal(); };
+        el.innerHTML = '<div class="ic">' + fruitIcoon(fr) + '</div><div><div class="fnaam"></div><div class="onder">' + (weekend ? 'fruit van maandag' : 'fruit van vandaag') + '</div></div>';
         el.querySelector('.fnaam').textContent = fr.naam;
         host.appendChild(el);
       }
